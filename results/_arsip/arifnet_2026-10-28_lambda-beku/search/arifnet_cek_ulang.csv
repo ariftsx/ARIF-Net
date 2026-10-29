@@ -1,0 +1,4 @@
+cand,overrides,epochs,F1,F2,skor
+8,"{""model.d"": 32, ""model.dropout"": 0.2, ""train.lr"": 0.0001, ""train.L"": 60, ""train.shock_weight"": 2.0, ""model.drift_window"": 365, ""model.drift_alpha"": 0.0}",5,0.8359974668421939,0.8840573423676357,0.8600274046049148
+20,"{""model.d"": 32, ""model.dropout"": 0.3, ""train.lr"": 0.0001, ""train.L"": 120, ""train.shock_weight"": 2.0, ""model.drift_window"": 365, ""model.drift_alpha"": 1.0}",8,0.8538052699958959,0.8847689053584776,0.8692870876771868
+20,"{""model.d"": 32, ""model.dropout"": 0.3, ""train.lr"": 0.0001, ""train.L"": 120, ""train.shock_weight"": 2.0, ""model.drift_window"": 365, ""model.drift_alpha"": 1.0}",5,0.85652752288914,0.884317601504096,0.870422562196618
