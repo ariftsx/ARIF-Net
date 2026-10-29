@@ -24,6 +24,7 @@
     "clip": 1.0,
     "threads": "auto",
     "shock_weight": 2.0,
-    "event_weight": 1.0
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
   }
 }

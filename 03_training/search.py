@@ -82,7 +82,8 @@ def search(model: str, folds=VALIDATION_FOLDS, seed: int = 0, log=print) -> dict
     best = piv.iloc[0]
     recheck = _spec(model).get("recheck_top", 0)
     if recheck:                                              # SPEC §4: top-k dicek ulang 5 seed, pilih rata-rata terbaik
-        best = _recheck(model, piv.head(recheck), folds, neural, log)
+        top = piv.drop_duplicates("cand").head(recheck)          # k kandidat BERBEDA, masing-masing epoch terbaiknya
+        best = _recheck(model, top, folds, neural, log)
     ov = json.loads(best["overrides"])
     if neural:
         ov["train.epochs"] = int(best["epochs"])

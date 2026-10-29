@@ -60,7 +60,14 @@ def fit(model: ARIFNet, fd, cfg: dict, seed: int, log=print, curve: bool = False
     thr = _data.shock_thresholds(T)
     sw = float(tc.get("shock_weight", 1.0))
     ew = float(tc.get("event_weight", 1.0))
-    opt = torch.optim.Adam(model.parameters(), lr=tc["lr"], weight_decay=tc.get("weight_decay", 0.0))
+    # θ_{c,h} (λ = sigmoid θ) punya laju belajar sendiri: dengan lr jaringan (1e-4) dan ≤ 50 epoch, langkah Adam
+    # ≈ lr per update tidak cukup memindahkan θ dari −4, sehingga drift tidak pernah terpakai (DEVLOG 2026-10-28).
+    theta = [model.lam] if model.drift else []
+    rest = [p for p in model.parameters() if all(p is not q for q in theta)]
+    groups = [{"params": rest, "lr": tc["lr"], "weight_decay": tc.get("weight_decay", 0.0)}]
+    if theta:
+        groups.append({"params": theta, "lr": float(tc.get("lambda_lr", 1e-2)), "weight_decay": 0.0})
+    opt = torch.optim.Adam(groups)
     batch = int(tc["batch"])
     epochs = max(_trainer.CHECKPOINT_EPOCHS) if curve else int(tc["epochs"])
     bce = nn.BCEWithLogitsLoss(reduction="none")
