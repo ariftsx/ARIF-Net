@@ -9,21 +9,17 @@ ARIF-Net -- SATU PINTU MASUK seluruh pipeline.
     python run.py train test     --model all    tahap 3c: latih final -> test SEKALI (--dry-run = gladi di F2)
     python run.py train run --model gru --fold F1   uji coba satu model
     python run.py analyze [--source test]       tahap 4: gap analysis -> rekomendasi ARIF-Net
-    python run.py full                    jalankan semua tahap secara berurutan
+    python run.py full                    = python run_all.py (pipeline lengkap, resumable)
 
-Jalankan dari root repo:
-    cd "d:\.Capstone dan TA\ARIF-Net"
-    python run.py <perintah>
+Untuk menjalankan seluruh pipeline secara berurutan dan tahan gangguan, gunakan `python run_all.py`.
+Jalankan dari root repo: python run.py <perintah>
 """
 from __future__ import annotations
 
 import argparse
-import json
-import os
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -152,67 +148,8 @@ def cmd_analyze(args) -> int:
 
 # ──────────────────────────────────── FULL PIPELINE
 def cmd_full(args) -> int:
-    """Jalankan seluruh pipeline dari awal."""
-    print("=" * 60)
-    print("ARIF-Net -- Full Pipeline Execution")
-    print("=" * 60)
-
-    t0 = time.time()
-
-    # Tahap 1: Collection
-    print("\n" + "=" * 60)
-    print("TAHAP 1: DATA COLLECTION")
-    print("=" * 60)
-
-    steps_1 = [
-        step("Collect BBM", PY + ["-m", "01_collection.collect_bbm"]),
-        step("Collect Calendar", PY + ["-m", "01_collection.collect_calendar"]),
-        step("Collect Climate", PY + ["-m", "01_collection.collect_climate"]),
-    ]
-
-    # PIHPS & News memerlukan waktu lama, jalankan terpisah
-    print("\n[!] PIHPS dan News collection memerlukan waktu lama.")
-    print("    Jalankan manual jika belum ada data:")
-    print("    python run.py collect --step pihps")
-    print("    python run.py collect --step news_idx news_art news_norm")
-
-    # Tahap 2: Preprocessing
-    print("\n" + "=" * 60)
-    print("TAHAP 2: PREPROCESSING")
-    print("=" * 60)
-
-    steps_2 = [
-        step("Preprocess PIHPS", PY + ["-m", "02_preprocessing.preprocess_pihps"]),
-        step("Preprocess News", PY + ["-m", "02_preprocessing.preprocess_news"]),
-        step("Preprocess Climate", PY + ["-m", "02_preprocessing.preprocess_climate"]),
-        step("Build Target", PY + ["-m", "02_preprocessing.build_target"]),
-        step("Build Dataset", PY + ["-m", "02_preprocessing.build_dataset"]),
-    ]
-
-    # Tahap 3: Training
-    print("\n" + "=" * 60)
-    print("TAHAP 3: TRAINING BASELINE MODELS")
-    print("=" * 60)
-
-    # Pencarian + validasi semua model (lama; test sengaja TIDAK dijalankan otomatis -- sekali buka, manual)
-    steps_3 = [step(f"Train {a}", PY + ["-m", "03_training.training", a, "--model", "all"])
-               for a in ("search", "validate")]
-
-    # Gap Analysis
-    print("\n" + "=" * 60)
-    print("TAHAP 4: GAP ANALYSIS")
-    print("=" * 60)
-    steps_4 = [step("Gap Analysis", PY + ["-m", "03_training.analyze_gaps"])]
-
-    all_steps = steps_1 + steps_2 + steps_3 + steps_4
-    n_ok = sum(1 for s in all_steps if s["ok"])
-    n_fail = sum(1 for s in all_steps if not s["ok"])
-    elapsed = time.time() - t0
-
-    print(f"\n{'=' * 60}")
-    print(f"PIPELINE SELESAI: {n_ok} lulus, {n_fail} gagal ({elapsed/60:.1f} menit)")
-    print(f"{'=' * 60}")
-    return 0 if n_fail == 0 else 1
+    """Pipeline lengkap diserahkan ke orkestrator resumable run_all.py."""
+    return subprocess.run([sys.executable, str(ROOT / "run_all.py")], cwd=ROOT).returncode
 
 
 # ──────────────────────────────────── MAIN
