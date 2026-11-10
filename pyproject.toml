@@ -1,0 +1,37 @@
+[project]
+name = "arif-net"
+version = "1.1.0"
+description = "ARIF-Net: prediksi multi-horizon perubahan harga komoditas pangan (Pasar Kramat Jati) untuk Kawan Pasar"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Muhamad Nur Arif" }]
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["results", "data", "logs", "archive"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = [
+  "E501",   # baris panjang pada tabel/rumus di docstring
+  "E731",   # lambda log
+  "B008",
+  "S101",   # assert di uji
+  "S108",
+  "S311",   # random bukan untuk kriptografi
+  "S603", "S607",   # subprocess memanggil interpreter/git sendiri
+  "S110", "S112",
+  "B905",   # zip tanpa strict: panjang dijamin oleh konstruksi data
+  "B007",
+  "E741",   # nama variabel matematis (l, O) di kode model
+  "UP036",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
