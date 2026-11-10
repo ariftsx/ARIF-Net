@@ -25,6 +25,8 @@ from importlib import import_module
 
 import pandas as pd
 
+from arifnet_core.io import read_csv_rows, save_df
+
 from .utils import DATA_PROCESSED, ROOT, load_project_config, now_utc, save_json, sha256_file
 
 collector = import_module("01_collection.collect_pihps")
@@ -34,7 +36,8 @@ OUT = DATA_PROCESSED / "pihps"
 
 def ok_chunks() -> pd.DataFrame:
     """Entri manifest sukses terbaru per (comcat_id, chunk)."""
-    man = pd.read_csv(collector.MANIFEST, dtype=str, keep_default_na=False)
+    man = pd.DataFrame(list(read_csv_rows(collector.MANIFEST, required=("comcat_id", "chunk"))),
+                       columns=collector.MANIFEST_FIELDS)
     ok = man[(man["http_status"] == "200") & (man["check"] == "OK")]
     return (ok.sort_values("collected_at_utc")
               .drop_duplicates(["comcat_id", "chunk"], keep="last")
@@ -100,7 +103,7 @@ def main() -> int:
         df.insert(1, "commodity", comm["name"])
 
         out_path = OUT / f"prices_{cid}.csv"
-        df.to_csv(out_path, index=False)
+        save_df(df, out_path)
         per[cid].update({"start": str(df["date"].min().date()), "end": str(df["date"].max().date())})
         logging.info("%s: %d baris, %s -> %s, harga %.0f-%.0f, '-'=%d",
                      cid, len(df), df["date"].min().date(), df["date"].max().date(),
@@ -109,7 +112,7 @@ def main() -> int:
 
     if all_frames:
         combined = pd.concat(all_frames, ignore_index=True)
-        combined.to_csv(OUT / "prices_combined.csv", index=False)
+        save_df(combined, OUT / "prices_combined.csv")
         logging.info("Combined: %d baris -> prices_combined.csv", len(combined))
 
     verdict = "PASS" if not problems else "FAIL"

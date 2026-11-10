@@ -7,27 +7,28 @@ Membaca articles_relevant.csv + body text -> menghasilkan fitur news per hari:
   - topic_counts: jumlah berita per topik per hari
   - body_avg_length: panjang rata-rata isi berita
 
-Model sentimen: Indonesian sentiment dari HuggingFace (indobenchmark/indobert-base-p1)
-  atau fallback ke VADER/TextBlob kalau GPU tidak tersedia.
+Model sentimen: IndoBERT (configs/sentiment.json, revisi dikunci), lihat 02_preprocessing/sentiment.py.
+Tidak ada fallback diam-diam: bila model tidak tersedia, proses berhenti dengan galat.
 
 Output: data/processed/news/news_features.csv
 
 Contoh:
-  python -m 02_preprocessing.preprocess_news [--no-sentiment]
+  python -m 02_preprocessing.preprocess_news [--method indobert|keyword]
 """
 from __future__ import annotations
 
 import argparse
-import csv
 import logging
 import sys
-from collections import defaultdict
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
-from .utils import DATA_PROCESSED, DATA_RAW, load_project_config, now_utc, save_json, load_json
+from arifnet_core import settings
+from arifnet_core.logs import setup_logging
+
+from . import sentiment
+from .utils import DATA_PROCESSED, load_json, now_utc, save_df, save_json
 
 NEWS_PROCESSED = DATA_PROCESSED / "news"
 OUT = DATA_PROCESSED / "news"
@@ -39,70 +40,38 @@ def load_articles() -> pd.DataFrame:
     if not path.exists():
         logging.warning("articles_relevant.csv tidak ditemukan!")
         return pd.DataFrame()
-    df = pd.read_csv(path, parse_dates=["published_at_wib"])
-    return df
+    # published_at_wib dibaca sebagai teks ISO (mis. 2019-01-01T17:55:45+07:00) agar penanda jam ("T") tetap
+    # terbaca oleh aturan tanggal tersedia di aggregate_daily.
+    return pd.read_csv(path, dtype={"article_id": str, "published_at_wib": str}, keep_default_na=False)
 
 
 def simple_sentiment(text: str) -> float:
-    """Skor sentimen sederhana berbasis kata kunci (fallback jika tidak ada model NLP).
-
-    Positif: stabilisasi, turun, murah, surplus, panen raya, aman, normal
-    Negatif: naik, mahal, gagal panen, krisis, langka, defisit, banjir, kekeringan
-    Return: skor antara -1.0 dan 1.0
-    """
+    """Skor kata kunci (hanya untuk perbandingan/uji; BUKAN metode utama). Rentang -1..1."""
     if not text:
         return 0.0
     text = text.lower()
-    positive = ["stabil", "turun", "murah", "surplus", "panen raya", "aman",
-                "normal", "melimpah", "terkendali", "terjangkau"]
-    negative = ["naik", "mahal", "gagal panen", "krisis", "langka", "defisit",
-                "banjir", "kekeringan", "kelangkaan", "melonjak", "meningkat tajam"]
-    pos_count = sum(1 for w in positive if w in text)
-    neg_count = sum(1 for w in negative if w in text)
+    lex = load_json(settings.CONFIG / "sentiment_keywords.json")
+    pos_count = sum(1 for w in lex["positive"] if w in text)
+    neg_count = sum(1 for w in lex["negative"] if w in text)
     total = pos_count + neg_count
-    if total == 0:
-        return 0.0
-    return (pos_count - neg_count) / total
+    return 0.0 if total == 0 else (pos_count - neg_count) / total
 
 
-def compute_sentiment(articles: pd.DataFrame, use_model: bool = False) -> pd.DataFrame:
-    """Hitung skor sentimen untuk setiap artikel."""
-    text_dir = NEWS_PROCESSED / "article_texts"
-    sentiments = []
-
-    if use_model:
-        try:
-            from transformers import pipeline
-            logging.info("Loading sentiment model (indobenchmark/indobert-base-p1)...")
-            classifier = pipeline("sentiment-analysis",
-                                  model="mdhugol/indonesia-bert-sentiment-classification",
-                                  truncation=True, max_length=512)
-            for _, row in articles.iterrows():
-                body_file = text_dir / f"{row['article_id']}.txt"
-                text = body_file.read_text(encoding="utf-8")[:500] if body_file.exists() else row.get("title", "")
-                try:
-                    result = classifier(text)[0]
-                    score = result["score"] if result["label"] == "positive" else -result["score"]
-                    sentiments.append(score)
-                except Exception:
-                    sentiments.append(simple_sentiment(text))
-            articles = articles.copy()
-            articles["sentiment"] = sentiments
-            return articles
-        except ImportError:
-            logging.warning("transformers tidak tersedia, menggunakan keyword-based sentiment.")
-
-    # Fallback: keyword-based
-    for _, row in articles.iterrows():
-        body_file = text_dir / f"{row['article_id']}.txt"
-        text = ""
-        if body_file.exists():
-            text = body_file.read_text(encoding="utf-8")
-        full_text = str(row.get("title", "")) + " " + text
-        sentiments.append(simple_sentiment(full_text))
-
+def compute_sentiment(articles: pd.DataFrame, method: str = "indobert") -> pd.DataFrame:
+    """Skor sentimen per artikel. `indobert` (bawaan) memakai 02_preprocessing.sentiment dengan cache resumable."""
     articles = articles.copy()
-    articles["sentiment"] = sentiments
+    texts = sentiment.load_article_texts(articles)
+    if method == "indobert":
+        cache = sentiment.score_all(texts, settings.ROOT / sentiment.config()["cache"])
+        missing = [t["article_id"] for t in texts if t["article_id"] not in cache]
+        if missing:
+            raise RuntimeError(f"{len(missing)} artikel belum terskor IndoBERT")
+        for col in ("sentiment", "p_positif", "p_netral", "p_negatif", "n_chunks"):
+            articles[col] = [cache[t["article_id"]][col] for t in texts]
+    elif method == "keyword":
+        articles["sentiment"] = [simple_sentiment(t["title"] + " " + t["body"]) for t in texts]
+    else:
+        raise ValueError(f"metode sentimen tidak dikenal: {method}")
     return articles
 
 
@@ -149,39 +118,30 @@ def aggregate_daily(articles: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Preprocessing news ARIF-Net.")
-    ap.add_argument("--no-sentiment", action="store_true", help="Skip sentiment model, gunakan keyword-based")
-    ap.add_argument("--use-model", action="store_true", help="Gunakan model NLP untuk sentimen")
+    ap.add_argument("--method", choices=["indobert", "keyword"], default=sentiment.config()["method"])
     args = ap.parse_args()
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
-    logging.info("Loading articles...")
+    setup_logging("preprocess_news")
     articles = load_articles()
-
+    OUT.mkdir(parents=True, exist_ok=True)
     if articles.empty:
-        logging.warning("Tidak ada artikel, membuat file kosong.")
-        OUT.mkdir(parents=True, exist_ok=True)
-        pd.DataFrame().to_csv(OUT / "news_features.csv", index=False)
-        return 0
+        logging.error("Tidak ada artikel relevan; jalankan collection berita dulu.")
+        return 1
 
     logging.info("Articles loaded: %d baris", len(articles))
-    logging.info("Computing sentiment...")
-    articles = compute_sentiment(articles, use_model=args.use_model and not args.no_sentiment)
-
-    logging.info("Aggregating daily features...")
+    articles = compute_sentiment(articles, method=args.method)
     daily = aggregate_daily(articles)
-
-    OUT.mkdir(parents=True, exist_ok=True)
-    daily.to_csv(OUT / "news_features.csv", index=False)
+    save_df(daily, OUT / "news_features.csv")
     logging.info("News features: %d hari -> news_features.csv", len(daily))
+    save_df(articles, OUT / "articles_with_sentiment.csv")
 
-    # Save articles with sentiment
-    articles.to_csv(OUT / "articles_with_sentiment.csv", index=False)
-
+    cfg = sentiment.config()
     save_json(OUT / "preprocess_news_report.json", {
         "step": "preprocess_news",
         "n_articles": len(articles),
         "n_days": len(daily),
-        "sentiment_method": "model" if args.use_model else "keyword",
+        "sentiment_method": args.method,
+        "sentiment_model": cfg["model"] if args.method == "indobert" else None,
         "finished_at_utc": now_utc(),
     })
     return 0

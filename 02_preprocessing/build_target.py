@@ -2,7 +2,7 @@
 ARIF-Net -- Build target r(t,h) = (P(t+h) − P(t)) / P(t).
 
 Untuk setiap origin (observasi PIHPS), cari label = observasi pertama ≥ t+h,
-gap ≤ 7 hari, ≤ data_end. Flag holiday_carry & spike_reversal (deskriptif).
+gap ≤ 7 hari, ≤ batas data fase aktif (data_end; fase prospektif: prospective.cutoff). Flag holiday_carry & spike_reversal (deskriptif).
 
 Output: data/processed/target/target_dataset.csv
 
@@ -18,9 +18,16 @@ import sys
 import numpy as np
 import pandas as pd
 
+from arifnet_core import settings
+
 from .utils import (
-    COMMODITIES, DATA_PROCESSED, HORIZONS,
-    load_project_config, now_utc, save_json,
+    COMMODITIES,
+    DATA_PROCESSED,
+    HORIZONS,
+    load_project_config,
+    now_utc,
+    save_df,
+    save_json,
 )
 
 OUT = DATA_PROCESSED / "target"
@@ -59,7 +66,7 @@ def build_target_for_commodity(prices_df: pd.DataFrame, comcat_id: str,
     """Build target untuk satu komoditas."""
     dates = prices_df["date"].values.astype("datetime64[D]")
     prices = prices_df["price"].values.astype(float)
-    end = np.datetime64(cfg["data_end"])
+    end = np.datetime64(settings.data_end().isoformat())
     tol = cfg["target"]["label_tolerance_days"]
     spike_cfg = cfg["target"]["spike_reversal"]
 
@@ -125,12 +132,13 @@ def main() -> int:
 
     result = pd.concat(frames, ignore_index=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    result.to_csv(OUT / "target_dataset.csv", index=False)
+    save_df(result, OUT / "target_dataset.csv")
     logging.info("Target: %d rows -> target_dataset.csv", len(result))
 
     save_json(OUT / "build_target_report.json", {
         "step": "build_target", "rows": len(result),
-        "commodities": comms, "horizons": list(HORIZONS),
+        "commodities": comms, "horizons": list(HORIZONS), "data_end": str(settings.data_end()),
+        "phase": settings.phase(),
         "finished_at_utc": now_utc(),
     })
     return 0

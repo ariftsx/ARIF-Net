@@ -1,0 +1,28 @@
+{
+ "_doc": "Leksikon kata kunci lama, hanya untuk pembanding/uji; metode utama = IndoBERT (configs/sentiment.json).",
+ "positive": [
+  "stabil",
+  "turun",
+  "murah",
+  "surplus",
+  "panen raya",
+  "aman",
+  "normal",
+  "melimpah",
+  "terkendali",
+  "terjangkau"
+ ],
+ "negative": [
+  "naik",
+  "mahal",
+  "gagal panen",
+  "krisis",
+  "langka",
+  "defisit",
+  "banjir",
+  "kekeringan",
+  "kelangkaan",
+  "melonjak",
+  "meningkat tajam"
+ ]
+}

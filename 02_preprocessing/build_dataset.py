@@ -22,14 +22,20 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from .utils import (
-    COMMODITIES, COMMODITY_NAMES, DATA_FINAL, DATA_PROCESSED, FOLDS, HORIZONS,
-    load_project_config, now_utc, save_json,
+    COMMODITIES,
+    DATA_FINAL,
+    DATA_PROCESSED,
+    FOLDS,
+    HORIZONS,
+    load_project_config,
+    now_utc,
+    save_df,
+    save_json,
 )
 
 
@@ -287,7 +293,7 @@ def build_feature_registry(df: pd.DataFrame) -> pd.DataFrame:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fold", default=None, choices=list(FOLDS))
-    args = ap.parse_args()
+    ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     cfg = load_project_config()
@@ -308,14 +314,14 @@ def main() -> int:
     # Feature registry
     registry = build_feature_registry(dataset)
     DATA_FINAL.mkdir(parents=True, exist_ok=True)
-    registry.to_csv(DATA_FINAL / "feature_registry.csv", index=False)
+    save_df(registry, DATA_FINAL / "feature_registry.csv")
 
     # Feature groups summary
     group_counts = registry.groupby("group").size().to_dict()
     logging.info("Feature groups: %s", group_counts)
 
     # Save full dataset
-    dataset.to_csv(DATA_FINAL / "dataset_full.csv", index=False)
+    save_df(dataset, DATA_FINAL / "dataset_full.csv")
     logging.info("Full dataset -> data/final/dataset_full.csv")
 
     # Split and save
@@ -324,11 +330,11 @@ def main() -> int:
         if isinstance(data, dict):
             for part, df_part in data.items():
                 path = DATA_FINAL / f"dataset_{fold}_{part}.csv"
-                df_part.to_csv(path, index=False)
+                save_df(df_part, path)
                 logging.info("%s_%s: %d rows -> %s", fold, part, len(df_part), path.name)
         else:
             path = DATA_FINAL / f"dataset_{fold}.csv"
-            data.to_csv(path, index=False)
+            save_df(data, path)
             logging.info("%s: %d rows -> %s", fold, len(data), path.name)
 
     save_json(DATA_FINAL / "build_dataset_report.json", {

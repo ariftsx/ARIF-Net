@@ -1,0 +1,17 @@
+{
+  "_doc": "Sentimen berita dengan model bahasa IndoBERT (sama dengan model dasar SENTIPANGAN, Phase 3 S1). Revisi dikunci ke commit hash agar hasil dapat direproduksi.",
+  "method": "indobert",
+  "model": {
+    "repo": "crypter70/IndoBERT-Sentiment-Analysis",
+    "revision": "e4f806186f3e4adebe369bef85b328bc3c819eb2",
+    "license": "MIT",
+    "max_tokens": 512
+  },
+  "input": "judul + isi artikel (isi sesudah ekstraksi trafilatura)",
+  "chunking": "judul = satu potongan; isi dipecah per paragraf dan digabung berurutan selama <= max_tokens (termasuk token khusus); paragraf yang sendirian > max_tokens dipecah di batas kata; tanpa tumpang tindih",
+  "aggregation": "probabilitas kelas artikel = rata-rata probabilitas potongan berbobot jumlah token",
+  "score": "sentiment = P(positif) - P(negatif), rentang [-1, 1]",
+  "batch_size": 16,
+  "device": "auto",
+  "cache": "data/processed/news/sentiment_cache.jsonl"
+}
