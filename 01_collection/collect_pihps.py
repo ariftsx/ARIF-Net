@@ -4,16 +4,16 @@ ARIF-Net — Collector harga komoditas dari PIHPS Bank Indonesia.
 Mengambil harga harian 3 komoditas (Cabai Merah Keriting, Bawang Merah, Beras Medium I)
 dari Pasar Kramatjati level 3 (harga eceran, pasar tradisional).
 
-Endpoint, parameter, dan format respons di-porting dari collector project lama yang
-sudah terbukti berhasil (Historical_Komoditas/PIHPS, smoke PASS 2026-10-03):
+Endpoint, parameter, dan format respons (configs/pihps.json):
   * data       TabelHarga/GetGridDataKomoditas (bukan Home/GetGridData, yang hanya
                mengembalikan daftar survei)
   * kunci tgl  DD/MM/YYYY, harga "40,000" (koma = pemisah ribuan), "-" = tidak dilaporkan
-  * market     baris "Pasar Kramatjati" level 3 di bawah DKI Jakarta (province 13, regency 34)
+  * market     baris "Pasar Kramatjati" level 3 di bawah DKI Jakarta (configs/pihps.json)
 
 Mode:
   smoke   Verifikasi comcat_id terhadap reference + ambil 1 chunk uji per komoditas.
-  full    Semua chunk bulanan pada periode project.json, resume otomatis.
+  full    Semua chunk bulanan dari period.start sampai batas data fase aktif (ARIFNET_PHASE), resume otomatis.
+  verify  Cek kelengkapan tanpa request; exit 0 hanya bila semua chunk lengkap dan sha256 cocok.
 
 Aturan: raw = evidence (byte apa adanya + sha256, tidak pernah ditimpa), tanpa imputasi.
 
@@ -25,7 +25,6 @@ Contoh:
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import logging
 import random
@@ -36,9 +35,24 @@ from datetime import date, datetime
 
 import requests
 
+from arifnet_core import settings
+
 from .utils import (
-    DATA_RAW, ROOT, HTTPClient, append_csv, load_project_config, month_chunks,
-    now_utc, save_json, setup_logging, sha256_bytes, sha256_file, weekdays, write_new,
+    DATA_RAW,
+    ROOT,
+    HTTPClient,
+    append_csv,
+    load_json,
+    load_project_config,
+    month_chunks,
+    now_utc,
+    read_csv_rows,
+    save_json,
+    setup_logging,
+    sha256_bytes,
+    sha256_file,
+    weekdays,
+    write_new,
 )
 
 RAW = DATA_RAW / "pihps"
@@ -55,25 +69,7 @@ MANIFEST_FIELDS = [
     "check", "error", "collected_at_utc",
 ]
 
-# PIHPS BI settings (terverifikasi di project lama, tangkapan DevTools peneliti)
-PIHPS_SETTINGS = {
-    "base_url": "https://www.bi.go.id/hargapangan",
-    "page_url": "https://www.bi.go.id/hargapangan/TabelHarga/PasarTradisionalKomoditas",
-    "data_url": "https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetGridDataKomoditas",
-    "reference_url": "https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetRefCommodityAndCategory",
-    "price_type_id": 1,         # pasar tradisional
-    "province_id": 13,          # DKI Jakarta
-    "regency_id": 34,           # label sumber "Kota Jakarta Pusat" (quirk; Kramatjati di Jaktim)
-    "show_kota": "true",
-    "show_pasar": "true",
-    "tipe_laporan": 1,          # harian
-    "market_name": "Pasar Kramatjati",
-    "market_level": 3,
-    "delay_seconds": 1.0,
-    "delay_jitter_seconds": 0.5,
-    "timeout_seconds": 60,
-    "retries": 5,
-}
+PIHPS_SETTINGS = load_json(ROOT / "configs" / "pihps.json")
 
 DATE_KEY_RE = re.compile(r"^\d{2}/\d{2}/\d{4}$")
 PRICE_RE = re.compile(r"\d{1,3}(,\d{3})*(\.\d+)?|\d+(\.\d+)?")
@@ -201,15 +197,28 @@ def rel(path) -> str:
 def done_chunks() -> set[tuple[str, str]]:
     """Chunk yang sudah OK di manifest dan file raw-nya masih utuh (sha256 cocok)."""
     out: set[tuple[str, str]] = set()
-    if not MANIFEST.exists():
-        return out
-    with MANIFEST.open(encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
-            p = ROOT / r["raw_file"] if r["raw_file"] else None
-            if (r["http_status"] == "200" and r["check"] == "OK" and p and p.exists()
-                    and sha256_file(p) == r["raw_sha256"]):
-                out.add((r["comcat_id"], r["chunk"]))
+    for r in read_csv_rows(MANIFEST, required=("comcat_id", "chunk")):
+        p = ROOT / r["raw_file"] if r["raw_file"] else None
+        provisional = r.get("collected_at_utc", "")[:10] <= r.get("end_date", "")   # bulan belum selesai saat diambil
+        if (r["http_status"] == "200" and r["check"] == "OK" and p and p.exists() and not provisional
+                and sha256_file(p) == r["raw_sha256"]):
+            out.add((r["comcat_id"], r["chunk"]))
     return out
+
+
+def expected_chunks() -> set[tuple[str, str]]:
+    chunks = month_chunks(settings.period_start(), settings.data_end())
+    return {(c["comcat_id"], f"{s:%Y-%m}") for c in load_project_config()["commodities"] for s, _ in chunks}
+
+
+def cmd_verify(args) -> int:
+    setup_logging("pihps_verify", LOGS)
+    missing = sorted(expected_chunks() - done_chunks())
+    if missing:
+        logging.error("PIHPS belum lengkap: %d chunk, mis. %s", len(missing), missing[:10])
+        return 1
+    logging.info("PIHPS lengkap: %d chunk (sampai %s)", len(expected_chunks()), settings.data_end())
+    return 0
 
 
 class PIHPSClient:
@@ -229,8 +238,9 @@ class PIHPSClient:
             h.pop(k, None)
         h.update({"Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
                   "Referer": PIHPS_SETTINGS["base_url"]})
-        r = self.http.session.get(PIHPS_SETTINGS["page_url"], timeout=PIHPS_SETTINGS["timeout_seconds"])
-        r.raise_for_status()
+        r = self.http.get(PIHPS_SETTINGS["page_url"], label="PIHPS warm-up")
+        if r is None or r.status_code != 200:
+            raise ConnectionError(f"PIHPS warm-up gagal (HTTP {getattr(r, 'status_code', 'EXC')})")
         xsrf = self.http.session.cookies.get("XSRF-TOKEN")
         if xsrf:
             h["XSRF-TOKEN"] = xsrf
@@ -316,8 +326,7 @@ def cmd_full(args) -> int:
     setup_logging("pihps_full", LOGS)
     cfg = load_project_config()
     commodities = cfg["commodities"]
-    start = date.fromisoformat(cfg["period"]["start"])
-    end = date.fromisoformat(cfg["period"]["end"])
+    start, end = settings.period_start(), settings.data_end()
     chunks = month_chunks(start, end)
     targets = [c for c in commodities if not args.comcat or c["comcat_id"] == args.comcat]
     done = done_chunks()
@@ -399,8 +408,9 @@ def main() -> int:
     sm.add_argument("--end", type=date.fromisoformat, default=date(2019, 1, 31))
     fu = sub.add_parser("full", help="Full collection (resume otomatis)")
     fu.add_argument("--comcat", default=None, help="Batasi ke satu comcat_id")
+    sub.add_parser("verify", help="Cek kelengkapan chunk (tanpa request)")
     args = ap.parse_args()
-    return cmd_smoke(args) if args.cmd == "smoke" else cmd_full(args)
+    return {"smoke": cmd_smoke, "full": cmd_full, "verify": cmd_verify}[args.cmd](args)
 
 
 if __name__ == "__main__":

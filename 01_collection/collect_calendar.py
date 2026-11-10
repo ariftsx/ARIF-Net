@@ -1,4 +1,4 @@
-﻿"""
+"""
 ARIF-Net -- Generator kalender hari libur & hari besar Indonesia.
 
 Membangun kalender harian 2019-2026 dengan fitur:
@@ -10,7 +10,7 @@ Membangun kalender harian 2019-2026 dengan fitur:
   - is_natal_tahun_baru (25 Des - 1 Jan)
   - day_of_week, month, quarter
 
-Sumber: Keputusan Presiden tentang Hari Libur Nasional (manual, terverifikasi).
+Sumber: Keputusan Presiden/SKB tentang Hari Libur Nasional, dikurasi di configs/calendar_holidays.json.
 
 Contoh:
   python -m 01_collection.collect_calendar
@@ -18,43 +18,18 @@ Contoh:
 from __future__ import annotations
 
 import argparse
-import csv
 import logging
 import sys
 from datetime import date, timedelta
-from pathlib import Path
 
-from .utils import DATA_RAW, daterange, load_project_config, now_utc, save_json, setup_logging
+from arifnet_core import settings
+from arifnet_core.io import write_csv_rows
+
+from .utils import DATA_RAW, LOGS, daterange, load_json, now_utc, save_json, setup_logging
 
 RAW = DATA_RAW / "calendar"
-LOGS = DATA_RAW.parent.parent / "logs"
 
-# Tanggal libur nasional utama (Islam mengikuti penanggalan Hijriah, tanggal bervariasi)
-# Format: list of (date_str, nama, jenis)
-HOLIDAYS = {
-    # Idul Fitri (1 Syawal, ±cuti bersama)
-    "idul_fitri": [
-        ("2019-06-05", "2019-06-06"), ("2020-05-24", "2020-05-25"),
-        ("2021-05-13", "2021-05-14"), ("2022-05-02", "2022-05-03"),
-        ("2023-04-22", "2023-04-23"), ("2024-04-10", "2024-04-11"),
-        ("2025-03-31", "2025-04-01"), ("2026-03-20", "2026-03-21"),
-    ],
-    # Idul Adha (10 Dzulhijjah)
-    "idul_adha": [
-        "2019-08-11", "2020-07-31", "2021-07-20", "2022-07-10",
-        "2023-06-29", "2024-06-17", "2025-06-07", "2026-05-27",
-    ],
-    # Ramadan start (1 Ramadan, ±30 hari)
-    "ramadan_start": [
-        "2019-05-06", "2020-04-24", "2021-04-13", "2022-04-02",
-        "2023-03-23", "2024-03-12", "2025-03-01", "2026-02-18",
-    ],
-    # Natal & Tahun Baru (tetap)
-    "natal": "12-25",
-    "tahun_baru": "01-01",
-    # Hari kemerdekaan
-    "kemerdekaan": "08-17",
-}
+HOLIDAYS = load_json(settings.CONFIG / "calendar_holidays.json")
 
 
 def build_calendar(start: date, end: date) -> list[dict]:
@@ -116,20 +91,13 @@ def main() -> int:
     args = ap.parse_args()
 
     setup_logging("calendar", LOGS)
-    cfg = load_project_config()
-    start = date.fromisoformat(args.start or cfg["period"]["start"])
-    end = date.fromisoformat(args.end or cfg["period"]["end"])
+    start = date.fromisoformat(args.start) if args.start else settings.period_start()
+    end = date.fromisoformat(args.end) if args.end else settings.data_end()
 
     logging.info("Building calendar %s -> %s", start, end)
     rows = build_calendar(start, end)
 
-    RAW.mkdir(parents=True, exist_ok=True)
-    out = RAW / "calendar.csv"
-    fields = list(rows[0].keys())
-    with out.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
+    out = write_csv_rows(RAW / "calendar.csv", list(rows[0].keys()), rows)
 
     n_holidays = sum(1 for r in rows if r["is_holiday"])
     n_ramadan = sum(1 for r in rows if r["is_ramadan"])
@@ -139,7 +107,7 @@ def main() -> int:
     save_json(RAW / "reports" / "collect_calendar.json", {
         "step": "collect_calendar", "rows": len(rows),
         "holidays": n_holidays, "ramadan_days": n_ramadan,
-        "output": str(out.relative_to(DATA_RAW.parent.parent)),
+        "output": out.relative_to(settings.ROOT).as_posix(),
         "finished_at_utc": now_utc(),
     })
     return 0

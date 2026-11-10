@@ -1,37 +1,44 @@
-﻿"""
-ARIF-Net -- Utilitas bersama untuk seluruh pipeline data collection.
+"""
+ARIF-Net -- Utilitas bersama untuk tahap collection.
 
-Menyediakan: HTTP client dengan retry & rate-limit, logging, path helpers,
-hashing, waktu WIB, keyword matching, dan I/O.
+Path, konfigurasi, I/O atomik, dan klien HTTP berasal dari `arifnet_core` agar seluruh tahap memakai perilaku
+yang sama (tulis atomik, manifest di-fsync, penantian saat internet terputus). Modul ini menambahkan helper
+khusus collection: waktu WIB, parser tanggal media, pencocokan kata kunci, dan URL indeks.
 """
 from __future__ import annotations
 
-import csv
-import gzip
 import hashlib
-import json
-import logging
-import os
 import re
-import time
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
-from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-import requests
+from arifnet_core import settings
+from arifnet_core.http import HTTPClient  # noqa: F401  (diekspor ulang untuk collector)
+from arifnet_core.io import (  # noqa: F401  (diekspor ulang untuk collector)
+    append_csv,
+    load_json,
+    now_utc,
+    read_csv_rows,
+    read_raw_gz,
+    save_json,
+    save_raw_gz,
+    sha256_bytes,
+    sha256_file,
+    stamp,
+    write_new,
+)
+from arifnet_core.logs import setup_logging  # noqa: F401
 
 # ────────────────────────────────────────────── paths
-ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "configs"
-DATA_RAW = ROOT / "data" / "raw"
-DATA_PROCESSED = ROOT / "data" / "processed"
-DATA_FINAL = ROOT / "data" / "final"
-RESULTS = ROOT / "results"
+ROOT = settings.ROOT
+CONFIG = settings.CONFIG
+DATA_RAW = settings.DATA_RAW
+DATA_PROCESSED = settings.DATA_PROCESSED
+DATA_FINAL = settings.DATA_FINAL
+RESULTS = settings.RESULTS
+LOGS = settings.LOGS
 
 WIB = timezone(timedelta(hours=7))
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36")
 
 MONTHS_ID = {
     "jan": 1, "januari": 1, "feb": 2, "februari": 2, "mar": 3, "maret": 3,
@@ -41,18 +48,8 @@ MONTHS_ID = {
 }
 
 
-# ────────────────────────────────────────────── config I/O
-def load_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def save_json(path: Path, obj: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-
 def load_project_config() -> dict:
-    return load_json(CONFIG / "project.json")
+    return settings.project()
 
 
 def load_news_config() -> tuple[dict, dict]:
@@ -64,14 +61,6 @@ def load_locations() -> dict:
 
 
 # ────────────────────────────────────────────── time & date
-def now_utc() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def stamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
-
 def daterange(start: date, end: date) -> list[date]:
     return [start + timedelta(days=i) for i in range((end - start).days + 1)]
 
@@ -112,7 +101,7 @@ def parse_iso_any(text: str) -> datetime | None:
 
 def parse_id_datetime(text: str) -> datetime | None:
     """'Rabu, 02 Jan 2019 22:00 WIB' -> datetime WIB."""
-    m = re.search(r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:\D+(\d{1,2})[:.](\\d{2}))?", text or "")
+    m = re.search(r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:\D+(\d{1,2})[:.](\d{2}))?", text or "")
     if not m or m.group(2).lower() not in MONTHS_ID:
         return None
     hh, mi = (int(m.group(4)), int(m.group(5))) if m.group(4) else (0, 0)
@@ -130,61 +119,6 @@ def kompas_url_time(url: str) -> datetime | None:
     return datetime(y, mo, d, hh, mi, ss, tzinfo=WIB)
 
 
-# ────────────────────────────────────────────── hashing & raw I/O
-def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def save_raw_gz(path: Path, data: bytes) -> Path:
-    """Simpan bytes response ter-gzip; tidak pernah menimpa file yang ada."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    target, n = path, 1
-    while target.exists():
-        n += 1
-        target = path.with_name(f"{path.stem}.r{n}.gz")
-    with target.open("xb") as fh:
-        fh.write(gzip.compress(data, mtime=0))
-    return target
-
-
-def read_raw_gz(path: Path) -> bytes:
-    return gzip.decompress(path.read_bytes())
-
-
-def write_new(path: Path, data: bytes | str) -> Path:
-    """Tulis file baru; jika sudah ada, tambah suffix."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    target, n = path, 1
-    while target.exists():
-        n += 1
-        target = path.with_name(f"{path.stem}.v{n}{path.suffix}")
-    if isinstance(data, bytes):
-        target.write_bytes(data)
-    else:
-        target.write_text(data, encoding="utf-8")
-    return target
-
-
-# ────────────────────────────────────────────── CSV manifest
-def append_csv(path: Path, fields: list[str], row: dict) -> None:
-    """Append satu baris ke CSV manifest (thread-safe via file lock)."""
-    new = not path.exists()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        if new:
-            w.writeheader()
-        w.writerow({k: row.get(k, "") for k in fields})
-
-
 # ────────────────────────────────────────────── URL helpers
 def canonical_url(url: str) -> str:
     parts = urlsplit(url.strip())
@@ -192,7 +126,7 @@ def canonical_url(url: str) -> str:
 
 
 def article_id(url: str) -> str:
-    return hashlib.sha1(canonical_url(url).encode("utf-8")).hexdigest()
+    return hashlib.sha1(canonical_url(url).encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 def build_index_url(template: str, d: date, page: int, per_page: int) -> str:
@@ -206,40 +140,6 @@ def build_index_url(template: str, d: date, page: int, per_page: int) -> str:
         "page": str(page), "offset": str((page - 1) * per_page),
     }
     return template.format(**tokens)
-
-
-# ────────────────────────────────────────────── HTTP client
-class HTTPClient:
-    """HTTP session dengan retry, backoff, rate-limiting, dan warm-up."""
-
-    def __init__(self, delay: float = 1.0, retries: int = 4, timeout: int = 45):
-        self.session = requests.Session()
-        self.session.headers.update({
-            "User-Agent": UA,
-            "Accept-Language": "id-ID,id;q=0.9",
-        })
-        self.delay = delay
-        self.retries = retries
-        self.timeout = timeout
-
-    def get(self, url: str, params: dict | None = None,
-            label: str = "") -> requests.Response | None:
-        log = logging.getLogger("http")
-        for attempt in range(1, self.retries + 1):
-            try:
-                r = self.session.get(url, params=params, timeout=self.timeout)
-            except requests.RequestException as exc:
-                log.warning("%s koneksi gagal (%s/%s): %s", label, attempt, self.retries, exc)
-                time.sleep(10 * attempt)
-                continue
-            time.sleep(self.delay)
-            if r.status_code == 429 or r.status_code >= 500:
-                log.warning("%s HTTP %s (%s/%s) -> tunggu %ss",
-                            label, r.status_code, attempt, self.retries, 30 * attempt)
-                time.sleep(30 * attempt)
-                continue
-            return r
-        return None
 
 
 # ────────────────────────────────────────────── keyword matching (relevansi berita)
@@ -285,21 +185,3 @@ class RegionMatcher:
                 hits.append(lid)
                 low = rx.sub(" ", low)
         return sorted(hits)
-
-
-# ────────────────────────────────────────────── logging setup
-def setup_logging(name: str, log_dir: Path | None = None) -> Path:
-    if log_dir is None:
-        log_dir = ROOT / "logs"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    logfile = log_dir / f"{name}_{stamp()}.log"
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(name)-15s | %(levelname)s | %(message)s",
-        handlers=[
-            logging.StreamHandler(),
-            logging.FileHandler(logfile, encoding="utf-8"),
-        ],
-    )
-    logging.info("Log: %s", logfile)
-    return logfile

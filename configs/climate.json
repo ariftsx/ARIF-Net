@@ -1,0 +1,10 @@
+{
+  "_doc": "Open-Meteo Historical Weather API (publik, tanpa API key). Variabel harian untuk 18 kabupaten pemasok (configs/locations.json).",
+  "archive_url": "https://archive-api.open-meteo.com/v1/archive",
+  "timezone": "Asia/Jakarta",
+  "daily_variables": [
+    "temperature_2m_mean", "temperature_2m_max", "temperature_2m_min",
+    "precipitation_sum", "relative_humidity_2m_mean", "wind_speed_10m_max",
+    "et0_fao_evapotranspiration", "sunshine_duration"
+  ]
+}

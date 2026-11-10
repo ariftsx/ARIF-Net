@@ -1,11 +1,11 @@
 """
 ARIF-Net -- Collector Berita dari 3 Media (Kompas, Detik, CNN Indonesia).
 
-PERUBAHAN dari project lama:
-  1. Mengambil HEADLINE + ISI BERITA (bukan hanya headline)
-  2. Filter relevansi SEBELUM scraping body (hemat bandwidth)
-  3. Menggunakan trafilatura untuk ekstraksi body text bersih
-  4. Output: CSV dengan kolom title, body_text, published_at, topics, dll.
+Ciri utama:
+  1. Mengambil judul + isi berita; relevansi difilter dari judul SEBELUM isi diambil (hemat bandwidth).
+  2. Isi diekstrak dengan trafilatura (fallback BeautifulSoup).
+  3. Resume per (media, indeks, tanggal, halaman): tanggal baru dianggap tuntas bila halaman terakhirnya terbukti
+     kosong / 4xx / batas halaman (manifest_index_done.csv); artikel diulang sampai berstatus akhir.
 
 Pipeline:
   Tahap 1: Scrape halaman indeks -> daftar URL + judul
@@ -21,24 +21,42 @@ Contoh:
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import logging
 import re
 import sys
 import time
-from collections import defaultdict
 from datetime import date, datetime
-from pathlib import Path
 
 from bs4 import BeautifulSoup
 
+from arifnet_core import settings
+from arifnet_core.io import atomic_write_text, write_csv_rows
+
 from .utils import (
-    CONFIG, DATA_RAW, HTTPClient, KeywordMatcher, RegionMatcher,
-    append_csv, article_id, build_index_url, canonical_url, daterange,
-    kompas_url_time, load_json, load_locations, load_news_config, load_project_config,
-    now_utc, parse_id_datetime, parse_iso_any, save_json, save_raw_gz,
-    setup_logging, sha256_bytes, stamp, to_wib_iso,
+    DATA_RAW,
+    LOGS,
+    HTTPClient,
+    KeywordMatcher,
+    RegionMatcher,
+    append_csv,
+    article_id,
+    build_index_url,
+    daterange,
+    kompas_url_time,
+    load_json,
+    load_locations,
+    load_news_config,
+    load_project_config,
+    now_utc,
+    parse_id_datetime,
+    parse_iso_any,
+    read_csv_rows,
+    save_json,
+    save_raw_gz,
+    setup_logging,
+    sha256_bytes,
+    to_wib_iso,
 )
 
 RAW = DATA_RAW / "news"
@@ -46,10 +64,12 @@ RAW_INDEX = RAW / "index_pages"
 RAW_ARTICLES = RAW / "articles"
 PROCESSED = DATA_RAW.parent / "processed" / "news"
 REPORTS = RAW / "reports"
-LOGS = DATA_RAW.parent.parent / "logs"
 
 MANIFEST_INDEX = RAW / "manifest_index.csv"
+INDEX_DONE = RAW / "manifest_index_done.csv"
 MANIFEST_ARTICLES = RAW / "manifest_articles.csv"
+INDEX_DONE_FIELDS = ["source", "index", "date", "pages", "reason", "collected_at_utc"]
+TERMINAL_CHECKS = ("OK", "NO_BODY", "HTTP_4XX")       # status artikel yang tidak perlu diulang
 
 INDEX_FIELDS = [
     "source", "index", "date", "page", "url", "http_status",
@@ -200,53 +220,34 @@ def extract_article_time(html: bytes) -> tuple[datetime | None, str]:
 
 
 # ──────────────────────────────────────── Tahap 1: Index Collection
-def load_index_checkpoint(news_cfg: dict) -> tuple[set[tuple[str, str, str]], dict[tuple[str, str, str], int]]:
-    """Membaca MANIFEST_INDEX untuk resume otomatis:
-    - completed_dates: set((source, index, date)) yang sudah tuntas
-    - partial_dates: dict((source, index, date), last_page) untuk tanggal yang terpotong di tengah jalan
+def index_progress() -> tuple[set[tuple[str, str, str]], dict[tuple[str, str, str], int]]:
+    """Progres indeks untuk resume.
+
+    done : (source, index, date) yang sudah tuntas (tercatat di manifest_index_done.csv)
+    last : halaman terakhir yang tersimpan utuh per (source, index, date) yang belum tuntas
+    Satu tanggal baru dianggap tuntas bila halaman terakhirnya terbukti kosong / 4xx / batas halaman, sehingga
+    tanggal yang terputus di tengah (internet mati, komputer mati) selalu dilanjutkan dari halaman berikutnya.
     """
-    completed_dates: set[tuple[str, str, str]] = set()
-    partial_dates: dict[tuple[str, str, str], int] = {}
-    if not MANIFEST_INDEX.exists():
-        return completed_dates, partial_dates
+    done = {(r["source"], r["index"], r["date"]) for r in read_csv_rows(INDEX_DONE, required=("source", "date"))}
+    last: dict[tuple[str, str, str], int] = {}
+    for r in read_csv_rows(MANIFEST_INDEX, required=("source", "index", "date", "page")):
+        key = (r["source"], r["index"], r["date"])
+        if key in done or not (RAW / "items" / items_name(*key, int(r["page"]))).exists():
+            continue
+        last[key] = max(last.get(key, 0), int(r["page"]))
+    return done, last
 
-    sources_order = list(news_cfg.get("sources", {}).keys())
-    dates_by_src_idx = defaultdict(set)
-    pages_by_key = defaultdict(list)
 
-    with MANIFEST_INDEX.open(encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
-            src, idx, d = row.get("source", ""), row.get("index", ""), row.get("date", "")
-            if not (src and idx and d):
-                continue
-            try:
-                p = int(row.get("page", 0))
-                n = int(row.get("n_items", 0))
-            except ValueError:
-                continue
-            dates_by_src_idx[(src, idx)].add(d)
-            pages_by_key[(src, idx, d)].append((p, n))
+def items_name(source: str, index: str, d: str, page: int) -> str:
+    return f"{source}_{d}_{index}_p{page}.json"
 
-    active_src = None
-    for s in reversed(sources_order):
-        if any(k[0] == s for k in dates_by_src_idx):
-            active_src = s
-            break
 
-    for (src, idx), d_set in dates_by_src_idx.items():
-        is_finished_source = (active_src and src in sources_order and active_src in sources_order
-                              and sources_order.index(src) < sources_order.index(active_src))
-        max_d = max(d_set)
-        per_page = news_cfg.get("sources", {}).get(src, {}).get("per_page", 10)
-        for d in d_set:
-            pgs = sorted(pages_by_key[(src, idx, d)], key=lambda x: x[0])
-            last_p, last_n = pgs[-1]
-            if is_finished_source or d < max_d or last_n < per_page:
-                completed_dates.add((src, idx, d))
-            else:
-                partial_dates[(src, idx, d)] = last_p
-
-    return completed_dates, partial_dates
+def index_dates(args, proj_cfg) -> list[date]:
+    if getattr(args, "dates", None):
+        return [date.fromisoformat(d.strip()) for d in args.dates.split(",")]
+    start = date.fromisoformat(args.start) if getattr(args, "start", None) else settings.period_start()
+    end = date.fromisoformat(args.end) if getattr(args, "end", None) else settings.data_end()
+    return daterange(start, end)
 
 
 def cmd_index(args) -> int:
@@ -257,25 +258,16 @@ def cmd_index(args) -> int:
 
     sources = list(news_cfg["sources"]) if args.source == "all" else args.source.split(",")
     matcher = KeywordMatcher(scope["topics"])
-
-    if args.dates:
-        dates = [date.fromisoformat(d.strip()) for d in args.dates.split(",")]
-    else:
-        dates = daterange(
-            date.fromisoformat(args.start or proj_cfg["period"]["start"]),
-            date.fromisoformat(args.end or proj_cfg["period"]["end"]),
-        )
+    dates = index_dates(args, proj_cfg)
 
     deadline = time.time() + args.max_minutes * 60 if args.max_minutes else None
     http = HTTPClient(delay=news_cfg["delay_seconds"], retries=news_cfg["retries"],
                       timeout=news_cfg["timeout_seconds"])
 
-    completed_dates, partial_dates = (set(), {}) if getattr(args, "redo", False) else load_index_checkpoint(news_cfg)
-    if completed_dates or partial_dates:
-        logging.info("Auto-resume aktif: %d tanggal sudah selesai, %d tanggal parsial terdeteksi.",
-                     len(completed_dates), len(partial_dates))
+    done, last = (set(), {}) if getattr(args, "redo", False) else index_progress()
+    logging.info("Resume indeks: %d tanggal tuntas, %d tanggal parsial.", len(done), len(last))
 
-    n_total = n_relevant = 0
+    n_total = n_relevant = n_unfinished = 0
     for source in sources:
         scfg = news_cfg["sources"][source]
         parser = INDEX_PARSERS[source]
@@ -283,52 +275,69 @@ def cmd_index(args) -> int:
             for d in dates:
                 d_str = d.isoformat()
                 key = (source, idx["name"], d_str)
-                if key in completed_dates:
+                if key in done:
                     continue
-
                 if deadline and time.time() > deadline:
-                    logging.info("Batas waktu tercapai, berhenti.")
-                    return 0
+                    logging.info("Batas waktu tercapai, berhenti (dilanjutkan pada run berikutnya).")
+                    return 3
 
-                page = partial_dates.get(key, 0) + 1
+                page = last.get(key, 0) + 1
                 if page > 1:
-                    logging.info("%s %s %s: Melanjutkan dari page %d (page 1-%d sudah ada)",
-                                 source, idx["name"], d_str, page, page - 1)
-
-                while page <= news_cfg["max_pages_per_day"]:
+                    logging.info("%s %s %s: lanjut dari halaman %d", source, idx["name"], d_str, page)
+                finished, reason = False, ""
+                while True:
+                    if page > news_cfg["max_pages_per_day"]:
+                        finished, reason = True, "max_pages"
+                        break
                     url = build_index_url(idx["url"], d, page, scfg["per_page"])
                     r = http.get(url, label=f"{source}/{idx['name']}/{d}/p{page}")
-                    if r is None or r.status_code != 200:
+                    if r is None:
+                        reason = "network"
+                        break
+                    if r.status_code != 200:
+                        finished, reason = 400 <= r.status_code < 500, f"http_{r.status_code}"
                         break
                     items = parser(r.content)
                     if not items:
+                        finished, reason = True, "empty_page"
                         break
                     relevant = [it for it in items if matcher.is_relevant(it["title"])]
                     n_total += len(items)
                     n_relevant += len(relevant)
-                    append_csv(MANIFEST_INDEX, INDEX_FIELDS, {
-                        "source": source, "index": idx["name"], "date": d.isoformat(),
-                        "page": page, "url": url, "http_status": r.status_code,
-                        "n_items": len(items), "n_relevant": len(relevant),
-                        "raw_sha256": sha256_bytes(r.content), "collected_at_utc": now_utc(),
-                    })
-
-                    # Simpan item relevan ke CSV sementara untuk Tahap 2
-                    items_file = RAW / "items" / f"{source}_{d.isoformat()}_{idx['name']}_p{page}.json"
-                    items_file.parent.mkdir(parents=True, exist_ok=True)
-                    save_json(items_file, [
+                    save_json(RAW / "items" / items_name(source, idx["name"], d_str, page), [
                         {**it, "source": source, "index": idx["name"],
-                         "index_date": d.isoformat(), "page": page,
+                         "index_date": d_str, "page": page,
                          "article_id": article_id(it["url"]),
                          "time_wib": to_wib_iso(it["time_wib"]) if it["time_wib"] else None}
                         for it in items
                     ])
+                    append_csv(MANIFEST_INDEX, INDEX_FIELDS, {
+                        "source": source, "index": idx["name"], "date": d_str,
+                        "page": page, "url": url, "http_status": r.status_code,
+                        "n_items": len(items), "n_relevant": len(relevant),
+                        "raw_sha256": sha256_bytes(r.content), "collected_at_utc": now_utc(),
+                    })
                     logging.info("%s %s %s p%d: %d item, %d relevan",
                                  source, idx["name"], d, page, len(items), len(relevant))
                     page += 1
+                if finished:
+                    append_csv(INDEX_DONE, INDEX_DONE_FIELDS, {
+                        "source": source, "index": idx["name"], "date": d_str, "pages": page - 1,
+                        "reason": reason, "collected_at_utc": now_utc()})
+                else:
+                    n_unfinished += 1
+                    logging.warning("%s %s %s belum tuntas (%s), diulang pada run berikutnya",
+                                    source, idx["name"], d_str, reason)
 
-    logging.info("INDEX SELESAI: total=%d relevan=%d", n_total, n_relevant)
-    return 0
+    logging.info("INDEX SELESAI: total=%d relevan=%d belum_tuntas=%d", n_total, n_relevant, n_unfinished)
+    return 0 if n_unfinished == 0 else 1
+
+
+def expected_index_keys() -> set[tuple[str, str, str]]:
+    news_cfg, _ = load_news_config()
+    dates = daterange(settings.period_start(), settings.data_end())
+    return {(s, ix["name"], d.isoformat()) for s, sc in news_cfg["sources"].items()
+            for ix in sc["indexes"] for d in dates}
 
 
 # ──────────────────────────────────────── Tahap 2: Article Scraping
@@ -365,10 +374,8 @@ def cmd_articles(args) -> int:
     region_matcher = RegionMatcher(locs["locations"])
 
     # Cari artikel yang sudah di-scrape
-    done = set()
-    if MANIFEST_ARTICLES.exists():
-        with MANIFEST_ARTICLES.open(encoding="utf-8") as fh:
-            done = {r["article_id"] for r in csv.DictReader(fh) if r["check"] == "OK"}
+    done = {r["article_id"] for r in read_csv_rows(MANIFEST_ARTICLES, required=("article_id",))
+            if r["check"] in TERMINAL_CHECKS}
 
     items = iter_relevant_items()
     todo = [it for it in items if it["article_id"] not in done]
@@ -387,8 +394,8 @@ def cmd_articles(args) -> int:
 
     for it in todo:
         if deadline and time.time() > deadline:
-            logging.info("Batas waktu tercapai, berhenti.")
-            break
+            logging.info("Batas waktu tercapai, berhenti (dilanjutkan pada run berikutnya).")
+            return 3
 
         r = http.get(it["url"], label=f"art:{it['article_id'][:8]}")
         row = {"article_id": it["article_id"], "source": it.get("source", ""),
@@ -409,9 +416,7 @@ def cmd_articles(args) -> int:
 
         # Simpan body text ke file terpisah (untuk preprocessing)
         if body_text:
-            text_dir = PROCESSED / "article_texts"
-            text_dir.mkdir(parents=True, exist_ok=True)
-            (text_dir / f"{it['article_id']}.txt").write_text(body_text, encoding="utf-8")
+            atomic_write_text(PROCESSED / "article_texts" / f"{it['article_id']}.txt", body_text)
 
         # Waktu terbit
         pub_time = it.get("time_wib", "")
@@ -424,7 +429,10 @@ def cmd_articles(args) -> int:
         topics, kws = matcher.match(full_text)
         regions = region_matcher.match(full_text)
 
-        check = "OK" if body_text and len(body_text) > 50 else "NO_BODY"
+        if r.status_code != 200:
+            check = "HTTP_4XX"
+        else:
+            check = "OK" if body_text and len(body_text) > 50 else "NO_BODY"
         row.update({
             "published_at_wib": pub_time,
             "body_length": len(body_text),
@@ -444,8 +452,15 @@ def cmd_articles(args) -> int:
         logging.info("[%s] %s | body=%d chars | method=%s | topics=%s",
                      check, it["article_id"][:8], len(body_text), method, topics)
 
-    logging.info("ARTICLES SELESAI: OK=%d FAIL=%d", n_ok, n_fail)
-    return 0
+    logging.info("ARTICLES SELESAI: OK=%d tanpa_isi/gagal=%d", n_ok, n_fail)
+    return 0 if not pending_articles() else 1
+
+
+def pending_articles() -> list[str]:
+    """Artikel relevan yang belum berstatus akhir (mis. gagal karena jaringan)."""
+    done = {r["article_id"] for r in read_csv_rows(MANIFEST_ARTICLES, required=("article_id",))
+            if r["check"] in TERMINAL_CHECKS}
+    return [it["article_id"] for it in iter_relevant_items() if it["article_id"] not in done]
 
 
 # ──────────────────────────────────────── Tahap 3: Normalize
@@ -458,12 +473,8 @@ def cmd_normalize(args) -> int:
     region_matcher = RegionMatcher(locs["locations"])
 
     # Baca manifest articles
-    articles = {}
-    if MANIFEST_ARTICLES.exists():
-        with MANIFEST_ARTICLES.open(encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                if r["check"] == "OK":
-                    articles[r["article_id"]] = r
+    articles = {r["article_id"]: r for r in read_csv_rows(MANIFEST_ARTICLES, required=("article_id",))
+                if r["check"] == "OK"}
 
     # Baca semua items
     items = iter_relevant_items()
@@ -513,10 +524,8 @@ def cmd_normalize(args) -> int:
 
     # Tulis CSV
     relevant = [r for r in rows if r["is_relevant"] == "true"]
-    with (PROCESSED / "articles_relevant.csv").open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLS)
-        w.writeheader()
-        w.writerows(sorted(relevant, key=lambda r: (r["source"], r["index_date"])))
+    write_csv_rows(PROCESSED / "articles_relevant.csv", COLS,
+                   sorted(relevant, key=lambda r: (r["source"], r["index_date"])))
 
     # Summary
     per_source = {}
@@ -557,14 +566,27 @@ def main() -> int:
     p.add_argument("--limit", type=int, default=None)
 
     sub.add_parser("normalize", help="Tahap 3: Normalisasi -> CSV")
+    sub.add_parser("verify", help="Cek kelengkapan indeks & artikel (tanpa request)")
 
     args = ap.parse_args()
-    if args.cmd == "index":
-        return cmd_index(args)
-    elif args.cmd == "articles":
-        return cmd_articles(args)
-    else:
-        return cmd_normalize(args)
+    return {"index": cmd_index, "articles": cmd_articles, "normalize": cmd_normalize,
+            "verify": cmd_verify}[args.cmd](args)
+
+
+def cmd_verify(args) -> int:
+    setup_logging("news_verify", LOGS)
+    done, _ = index_progress()
+    missing = sorted(expected_index_keys() - done)
+    pending = pending_articles()
+    blocked = [r for r in read_csv_rows(INDEX_DONE) if r["reason"].startswith("http_")]
+    if blocked:
+        logging.warning("%d tanggal indeks berakhir dengan HTTP 4xx (dicatat, tidak diulang).", len(blocked))
+    if missing or pending:
+        logging.error("Berita belum lengkap: %d tanggal indeks, %d artikel. Contoh: %s %s",
+                      len(missing), len(pending), missing[:5], pending[:5])
+        return 1
+    logging.info("Berita lengkap sampai %s.", settings.data_end())
+    return 0
 
 
 if __name__ == "__main__":
