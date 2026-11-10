@@ -6,7 +6,8 @@ Dokumen ini menjelaskan cara kerja setiap tahap dalam pipeline ARIF-Net.
 
 ## Gambaran Umum
 
-Pipeline ARIF-Net terdiri dari 4 tahap utama yang dijalankan secara berurutan:
+Pipeline ARIF-Net terdiri dari 4 tahap utama yang dijalankan secara berurutan oleh `python run_all.py`
+(daftar tahap, ketahanan, dan cara melanjutkan: `docs/RUNBOOK.md`):
 
 ```
 Tahap 1: Collection    Mengumpulkan data mentah dari berbagai sumber
@@ -24,8 +25,9 @@ Tahap 4: ARIF-Net      Merancang model baru berdasarkan gap analysis
 - **Sumber**: Bank Indonesia (bi.go.id/hargapangan)
 - **Data**: Harga eceran harian 3 komoditas di Pasar Kramatjati
 - **Metode**: REST API dengan session cookie (warm-up)
-- **Output**: `data/raw/pihps/{comcat_id}_{YYYY-MM}.json`
-- **Resume**: Otomatis melanjutkan dari chunk terakhir
+- **Output**: `data/raw/pihps/{comcat_id}_{YYYY-MM}.json` + `manifest.csv` (sha256 per chunk)
+- **Resume**: chunk bulanan yang lulus cek & sha256 dilewati; chunk bulan yang belum selesai saat diambil diulang
+- **Verifikasi**: `python -m 01_collection.collect_pihps verify`
 
 ### 1b. News — Berita (`collect_news.py`)
 
@@ -34,6 +36,10 @@ Pipeline berita terdiri dari 3 sub-tahap:
 1. **Index** (`collect_news index`): Scrape halaman indeks per (media, tanggal) untuk mendapatkan daftar URL + judul artikel
 2. **Articles** (`collect_news articles`): Untuk artikel yang judulnya **relevan** (keyword matching), scrape isi lengkap menggunakan **trafilatura**
 3. **Normalize** (`collect_news normalize`): Gabungkan metadata + body text menjadi `articles_relevant.csv`
+4. **Verify** (`collect_news verify`): semua (media, indeks, tanggal) tuntas dan semua artikel relevan berstatus akhir
+
+Resume indeks per halaman: tanggal baru dicatat tuntas (`manifest_index_done.csv`) bila halaman terakhirnya kosong,
+4xx, atau mencapai batas halaman; tanggal yang terputus dilanjutkan dari halaman berikutnya.
 
 **Filter relevansi**: Sebelum scraping isi artikel (hemat bandwidth), judul dicocokkan dengan kata kunci di `configs/news_scope.json`. Topik meliputi komoditas, pasar/pasokan, harga/inflasi, cuaca, dan BBM/logistik.
 
@@ -42,17 +48,17 @@ Pipeline berita terdiri dari 3 sub-tahap:
 - **Sumber**: Open-Meteo Historical Weather API (gratis)
 - **Data**: 8 variabel cuaca harian (suhu, curah hujan, kelembapan, dll.)
 - **Cakupan**: 18 kabupaten sentra produksi
-- **Output**: `data/raw/climate/{location_id}_{start}_{end}.json`
+- **Output**: `data/raw/climate/{location_id}_{start}_{end}.json`, satu berkas per (lokasi, tahun)
 
 ### 1d. BBM (`collect_bbm.py`)
 
-- **Sumber**: SK Menteri ESDM (data historis terverifikasi)
+- **Sumber**: riwayat harga resmi per tanggal berlaku, dikurasi di `configs/bbm_history.json`
 - **Data**: Harga harian Pertalite, Solar, Pertamax
 - **Metode**: Ekspansi tanggal berlaku ke harga harian
 
 ### 1e. Calendar (`collect_calendar.py`)
 
-- **Sumber**: Keputusan Presiden tentang Hari Libur Nasional
+- **Sumber**: Keputusan Presiden/SKB tentang Hari Libur Nasional, dikurasi di `configs/calendar_holidays.json`
 - **Data**: Flag per hari (weekend, holiday, Ramadan, Idul Fitri, dll.)
 
 ---
@@ -69,7 +75,10 @@ Konversi raw JSON PIHPS menjadi CSV harga harian per komoditas:
 ### 2b. Preprocess News (`preprocess_news.py`)
 
 Hitung fitur berita per hari:
-- **Sentimen**: Keyword-based (default) atau transformer-based (opsional)
+- **Sentimen**: IndoBERT `crypter70/IndoBERT-Sentiment-Analysis` (revisi dikunci, `configs/sentiment.json`):
+  judul + seluruh isi dipecah per ≤ 512 token tanpa tumpang tindih, probabilitas diagregasi berbobot token,
+  skor = P(positif) − P(negatif). Cache per artikel `sentiment_cache.jsonl` (dilanjutkan bila terputus).
+  Tidak ada fallback diam-diam ke kata kunci
 - **Tanggal tersedia** (Data Contract §6, P1-DG-34): artikel ber-jam → tanggal terbit WIB; artikel bertanggal saja
   (tanpa jam / `T00:00:00`, mis. detik) → **+1 hari**; tanpa waktu terbit → dikeluarkan
 - **Agregasi** per tanggal tersedia: jumlah berita, sentimen mean/min/max, count per topik
@@ -78,7 +87,7 @@ Hitung fitur berita per hari:
 ### 2c. Preprocess Climate (`preprocess_climate.py`)
 
 Parse Open-Meteo JSON menjadi fitur iklim:
-- Gabungkan semua lokasi
+- Gabungkan semua lokasi (nama berkas dicocokkan persis per lokasi)
 - Hitung rata-rata Tier-1 (pemasok utama)
 - Output: `data/processed/climate/climate_tier1_mean.csv`
 
@@ -162,5 +171,21 @@ Output: `results/gap_analysis/gap_analysis_report.md`
 
 ## Tahap 4: ARIF-Net (`04_arif_net/`)
 
-Tahap ini akan diisi **setelah** gap analysis selesai.
-Arsitektur model ARIF-Net dirancang berdasarkan temuan empiris dari tahap 3.
+Spesifikasi: `docs/ARIFNET_SPEC.md`; riwayat keputusan: `04_arif_net/DEVLOG.md`.
+
+```bash
+python run.py train search   --model arifnet     # ≤ 40 kandidat F1-F2 + cek ulang 3 kandidat × 5 seed → beku
+python run.py train validate --model arifnet     # A0 beku × F1-F2 × 5 seed
+python run.py train ablate   --model arifnet     # C-1..C-5, E-1, M-1..M-4, X-1
+python run.py train register --model all         # registrasi uji prospektif (semua model beku)
+python -m 04_arif_net.fit_final                  # retraining final A0 (data ≤ 2026-09-30, 5 seed)
+python run.py train prospective --model all      # sesudah cutoff: pembukaan sekali
+```
+
+| Modul | Isi |
+|---|---|
+| `model.py` | encoder GRU/LSTM/TCN + kepala kejadian (hurdle) + kepala kuantil monoton + drift (Theil-Sen + musiman) × λ_{c,h} |
+| `train.py` | loss hurdle-pinball berbobot shock; checkpoint per epoch |
+| `gate.py` | ablation X-1 (gerbang expert, bobot dari prediksi out-of-fold di data latih) |
+| `fit_final.py` | bobot final untuk Kawan Pasar + `model_card.json` |
+| `selftest.py` | uji median campuran, monotonisitas kuantil, dan fitur drift tanpa kebocoran |

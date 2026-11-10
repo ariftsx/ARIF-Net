@@ -31,6 +31,7 @@ menyertakan nilai paper. Pemilihan memakai rata-rata relMAE F1–F2 (data test t
 ## Hal yang belum/tidak bisa direplikasi
 
 - **Volume perdagangan** (input DIA-LSTM) tidak tersedia untuk pasar Kramatjati.
-- **Sentimen berita** memakai skor berbasis kata kunci (`preprocess_news.py`); opsi model transformer
-  (`--use-model`) belum dipakai di pipeline default.
+- **Sentimen berita** (v1.1.0) memakai IndoBERT `crypter70/IndoBERT-Sentiment-Analysis` (revisi dikunci,
+  `configs/sentiment.json`), bukan model sentimen khusus pada paper asli; skor kata kunci v1.0 hanya tersisa sebagai
+  opsi pembanding (`--method keyword`).
 - **Angka di paper asli tidak dibandingkan langsung** dengan hasil di sini (data, target, dan horizon berbeda).

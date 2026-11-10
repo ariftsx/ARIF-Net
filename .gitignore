@@ -55,9 +55,29 @@ logs/*
 # Jupyter Notebooks
 .ipynb_checkpoints/
 
+# Runtime state, checkpoint, cache model (dibuat ulang oleh pipeline)
+state/
+data/models/
+results/checkpoints/
+results/runs/*
+!results/runs/.gitkeep
+results/validation/*
+!results/validation/.gitkeep
+results/test/*
+!results/test/.gitkeep
+results/models/*
+!results/models/.gitkeep
+!results/models/arifnet/
+results/models/arifnet/*.tmp
+results/prospektif/*
+!results/prospektif/.gitkeep
+!results/prospektif/REGISTERED.json
+
+# Rahasia lokal
+.env
+
 # Temporary & scratch files
 *.tmp
 *.bak
 scratch/
 results/test_gladi/*
-results/prospektif/*

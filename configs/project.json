@@ -49,8 +49,8 @@
   "prospective": {
     "train_end": "2026-09-30",
     "start": "2026-10-01",
-    "cutoff": "2027-01-15",
-    "protocol": "docs/PROTOKOL_UJI_PROSPEKTIF.md v1.0.0"
+    "cutoff": "2026-11-30",
+    "protocol": "docs/PROTOKOL_UJI_PROSPEKTIF.md v1.1.0"
   },
   "availability": {
     "climate_lag_days": 5,
