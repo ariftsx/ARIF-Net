@@ -17,6 +17,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from . import checkpoint as ckpt
 from .data import FoldData, Tensors, resolve_threads, shock_thresholds, target_scale
 from .metrics import relmae
 
@@ -62,13 +63,22 @@ def fit(model: nn.Module, fd: FoldData, cfg: dict, seed: int, log=print, curve: 
     epochs = max(CHECKPOINT_EPOCHS) if curve else int(tc["epochs"])
     curve_rows, hist = [], []
     t0 = time.time()
+    ck_path = ckpt.next_path()
 
     def checkpoint(ep):
         if curve and ep in CHECKPOINT_EPOCHS:
             curve_rows.append({"epoch": ep, "relmae": relmae(fd.val.y, predict(model, fd, fd.val, sig))})
 
-    checkpoint(0)
-    for ep in range(1, epochs + 1):
+    start = 1
+    st = ckpt.load(ck_path)
+    if st is not None and st["epoch"] <= epochs:
+        done_ep, hist, curve_rows, elapsed = ckpt.restore(st, model, opt, rng)
+        t0 -= elapsed
+        start = done_ep + 1
+        log(f"    melanjutkan dari checkpoint epoch {done_ep}")
+    else:
+        checkpoint(0)
+    for ep in range(start, epochs + 1):
         model.train()
         perm = rng.permutation(len(T))
         losses = []
@@ -88,6 +98,7 @@ def fit(model: nn.Module, fd: FoldData, cfg: dict, seed: int, log=print, curve: 
             losses.append(float(loss.detach()))
         hist.append({"epoch": ep, "train_loss": float(np.mean(losses)), "seconds": round(time.time() - t0, 1)})
         checkpoint(ep)
+        ckpt.save(ck_path, ckpt.snapshot(model, opt, rng, ep, hist, curve_rows, time.time() - t0))
         if ep in CHECKPOINT_EPOCHS or ep == epochs:
             log(f"    epoch {ep:3d}  loss latih {hist[-1]['train_loss']:.4f}"
                 + (f"  relMAE evaluasi {curve_rows[-1]['relmae']:.4f}" if curve_rows else ""))

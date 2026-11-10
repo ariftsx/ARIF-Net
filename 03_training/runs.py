@@ -12,16 +12,19 @@ import copy
 import json
 import platform
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
 
-from . import trainer
-from .data import CONFIGS, RESULTS, FoldData, load_fold, shock_thresholds, COMMODITIES, HORIZONS
+from arifnet_core.io import save_df, save_json
+
+from . import checkpoint, trainer
+from .data import COMMODITIES, CONFIGS, HORIZONS, RESULTS, FoldData, load_fold, shock_thresholds
 from .metrics import overall, table
 
 RUNS = RESULTS / "runs"
+CHECKPOINTS = RESULTS / "checkpoints"
 DEFAULT_L = 60
 
 
@@ -47,7 +50,11 @@ def seq_len(cfg: dict) -> int:
 
 
 def env_info() -> dict:
-    import sklearn, statsmodels, torch, xgboost, lightgbm
+    import lightgbm
+    import sklearn
+    import statsmodels
+    import torch
+    import xgboost
     return {"python": platform.python_version(), "torch": torch.__version__, "sklearn": sklearn.__version__,
             "statsmodels": statsmodels.__version__, "xgboost": xgboost.__version__, "lightgbm": lightgbm.__version__,
             "pandas": pd.__version__, "numpy": np.__version__, "host": platform.node()}
@@ -69,6 +76,7 @@ def predict_with(model: str, fd: FoldData, cfg: dict, seed: int, log=print, curv
         return twostage.fit_predict(fd, cfg, seed, log=log)
     if fam == "neural":
         import torch
+
         from .models.neural import build_neural
         torch.manual_seed(seed)
         net = build_neural(cfg["model"].get("name", model), cfg, fd)
@@ -111,7 +119,9 @@ def run(model: str, role: str, seed: int = 0, cfg: dict | None = None, tag: str 
     cfg = cfg or load_config(model)
     fd = load_fold(role, seq_len(cfg))
     t0 = time.time()
-    out, info = predict_with(model, fd, cfg, seed, log=log, curve=curve)
+    ck_base = CHECKPOINTS / checkpoint.run_key(model=model, role=role, seed=seed, tag=tag, curve=curve, cfg=cfg)
+    with checkpoint.scope(ck_base):
+        out, info = predict_with(model, fd, cfg, seed, log=log, curve=curve)
     pred, tab, ov = evaluate(fd, out["r_hat"])
     run_id = f"{datetime.now():%Y%m%d-%H%M%S}_{model}{('_' + tag) if tag else ''}_{role}_s{seed}"
     summary = {"run_id": run_id, "model": model, "role": role, "seed": seed, "tag": tag,
@@ -122,10 +132,10 @@ def run(model: str, role: str, seed: int = 0, cfg: dict | None = None, tag: str 
                "info": {k: v for k, v in info.items() if k not in ("sigma", "curve", "history")}}
     if save:
         d = (out_dir or RUNS) / run_id
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "result.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
-        pred.to_csv(d / "predictions.csv", index=False)
-        tab.to_csv(d / "metrics_per_ch.csv", index=False)
+        save_df(pred, d / "predictions.csv")
+        save_df(tab, d / "metrics_per_ch.csv")
+        save_json(d / "result.json", summary, indent=1)           # ditulis terakhir: penanda run lengkap
+    checkpoint.clear(ck_base)
     log(f"  {model} {role} s{seed}: relMAE {ov['relmae']:.4f}  MAE {ov['mae']:.5f}  RMSE {ov['rmse']:.5f}"
         f"  DA {ov['dir_acc']:.3f}  ({summary['seconds']}s)")
     summary["predictions"] = pred

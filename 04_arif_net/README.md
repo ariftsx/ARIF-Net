@@ -19,6 +19,7 @@ ARIF-Net dibangun dari celah benchmark 13 model:
 ├── model.py      ARIFNet (encoder GRU|LSTM|TCN, kepala kejadian, kuantil monoton, drift), mixture_median
 ├── train.py      loss BCE + pinball (+ bobot shock); data, split, preprocessing, epoch = sama dengan baseline
 ├── gate.py       ablation X-1 (gerbang expert)
+├── fit_final.py  retraining final A0 untuk Kawan Pasar (results/models/arifnet/ + model_card.json)
 ├── selftest.py   uji unit: median campuran, monotonisitas kuantil, drift tanpa kebocoran
 └── DEVLOG.md     catatan iterasi desain (wajib, SPEC §4)
 configs/models/arifnet.json      A0 (default)
@@ -36,6 +37,7 @@ python run.py train validate --model arifnet        # A0 × 5 seed
 python run.py train ablate   --model arifnet        # semua varian × 5 seed
 # commit kode, lalu SEBELUM data sesudah 2026-09-30 dikumpulkan:
 python run.py train register --model all            # kunci: snapshot latih + hash konfigurasi/kode
-# kumpulkan data sampai 2027-01-15 (project.json period.end/data_end), preprocess, lalu SEKALI:
-python run.py train prospective --model all
+python -m 04_arif_net.fit_final                     # retraining final A0 (data ≤ 2026-09-30, 5 seed)
+# sesudah 2026-11-30 (+3 hari): collection & preprocessing fase prospektif, lalu SEKALI:
+python run_all.py --prospective                     # = collection prospektif → preprocess → train prospective
 ```

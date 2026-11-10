@@ -25,6 +25,7 @@ from .model import ARIFNet, point_prediction
 _data = import_module("03_training.data")
 _trainer = import_module("03_training.trainer")
 _metrics = import_module("03_training.metrics")
+_ckpt = import_module("03_training.checkpoint")
 
 
 def build(cfg: dict, fd) -> ARIFNet:
@@ -73,13 +74,22 @@ def fit(model: ARIFNet, fd, cfg: dict, seed: int, log=print, curve: bool = False
     bce = nn.BCEWithLogitsLoss(reduction="none")
     curve_rows, hist = [], []
     t0 = time.time()
+    ck_path = _ckpt.next_path()
 
     def checkpoint(ep):
         if curve and ep in _trainer.CHECKPOINT_EPOCHS:
             curve_rows.append({"epoch": ep, "relmae": _metrics.relmae(fd.val.y, predict(model, fd, fd.val, sig))})
 
-    checkpoint(0)
-    for ep in range(1, epochs + 1):
+    start = 1
+    st = _ckpt.load(ck_path)
+    if st is not None and st["epoch"] <= epochs:
+        done_ep, hist, curve_rows, elapsed = _ckpt.restore(st, model, opt, rng)
+        t0 -= elapsed
+        start = done_ep + 1
+        log(f"    melanjutkan dari checkpoint epoch {done_ep}")
+    else:
+        checkpoint(0)
+    for ep in range(start, epochs + 1):
         model.train()
         perm = rng.permutation(len(T))
         losses = []
@@ -106,6 +116,7 @@ def fit(model: ARIFNet, fd, cfg: dict, seed: int, log=print, curve: bool = False
             losses.append(float(loss.detach()))
         hist.append({"epoch": ep, "train_loss": float(np.mean(losses)), "seconds": round(time.time() - t0, 1)})
         checkpoint(ep)
+        _ckpt.save(ck_path, _ckpt.snapshot(model, opt, rng, ep, hist, curve_rows, time.time() - t0))
         if ep in _trainer.CHECKPOINT_EPOCHS or ep == epochs:
             log(f"    epoch {ep:3d}  loss latih {hist[-1]['train_loss']:.4f}"
                 + (f"  relMAE evaluasi {curve_rows[-1]['relmae']:.4f}" if curve_rows else ""))

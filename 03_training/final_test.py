@@ -23,9 +23,11 @@ import hashlib
 import json
 import shutil
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
+
+from arifnet_core.io import atomic_write_text, save_df
 
 from . import runs
 from .data import CONFIGS, DATA_FINAL, PROJECT, RESULTS, ROOT, SEEDS, VALIDATION_FOLDS
@@ -37,7 +39,7 @@ TEST = RESULTS / "test"
 DRY = RESULTS / "test_gladi"
 PROSPEKTIF = RESULTS / "prospektif"
 MULTI_SEED = ("neural", "tcn_xgb", "arifnet", "arifnet_gate")
-CODE_DIRS = ("01_collection", "02_preprocessing", "03_training", "04_arif_net")
+CODE_DIRS = ("arifnet_core", "01_collection", "02_preprocessing", "03_training", "04_arif_net")
 
 
 def seeds_for(cfg: dict) -> tuple:
@@ -46,15 +48,20 @@ def seeds_for(cfg: dict) -> tuple:
 
 def validate(model: str, log=print) -> pd.DataFrame:
     cfg = frozen(model)
-    rows = []
+    part = VALIDATION / f"{model}.partial.csv"                 # per (fold, seed): validasi dapat dilanjutkan
+    rows = pd.read_csv(part).to_dict("records") if part.exists() else []
+    done = {(r["fold"], int(r["seed"])) for r in rows}
     for fold in VALIDATION_FOLDS:
         for s in seeds_for(cfg):
+            if (fold, s) in done:
+                continue
             r = runs.run(model, fold, s, cfg=cfg, tag="valid", log=log)
             rows.append({"model": model, "fold": fold, "seed": s,
                          **{k: r[k] for k in ("relmae", "mae", "rmse", "dir_acc", "r_squared", "n")}})
-    df = pd.DataFrame(rows)
-    VALIDATION.mkdir(parents=True, exist_ok=True)
-    df.to_csv(VALIDATION / f"{model}.csv", index=False)
+            save_df(pd.DataFrame(rows), part)
+    df = pd.DataFrame(rows).sort_values(["fold", "seed"]).reset_index(drop=True)
+    save_df(df, VALIDATION / f"{model}.csv")
+    part.unlink(missing_ok=True)
     agg = df.groupby("fold")["relmae"].agg(["mean", "std"])
     log(f"  VALIDASI {model}: " + ", ".join(f"{f} {agg.loc[f, 'mean']:.4f}±{agg.loc[f, 'std'] if pd.notna(agg.loc[f, 'std']) else 0:.4f}"
                                            for f in agg.index) + f" · skor {agg['mean'].mean():.4f}")
@@ -69,10 +76,14 @@ def ablate(base: str = "arifnet", log=print) -> list[str]:
     for code, ov in spec["variants"].items():
         name = f"{base}__{code}"
         cfg = runs.load_config(base, ov, base=src["config"])
-        (RESULTS / "frozen" / f"{name}.json").write_text(json.dumps(
-            {"model": name, "frozen_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        target = RESULTS / "frozen" / f"{name}.json"
+        if target.exists() and json.loads(target.read_text(encoding="utf-8"))["config"] == cfg:
+            names.append(name)                                  # sudah beku dengan konfigurasi sama (resume)
+            continue
+        atomic_write_text((RESULTS / "frozen" / f"{name}.json"), json.dumps(
+            {"model": name, "frozen_utc": datetime.now(UTC).isoformat(timespec="seconds"),
              "selection": f"ablation {code} dari {base} beku ({src['frozen_utc']})", "overrides": ov,
-             "score": None, "per_fold": {}, "config": cfg}, indent=1, ensure_ascii=False), encoding="utf-8")
+             "score": None, "per_fold": {}, "config": cfg}, indent=1, ensure_ascii=False))
         names.append(name)
     for name in names:
         if (VALIDATION / f"{name}.csv").exists():
@@ -126,12 +137,12 @@ def register(models: list[str], log=print) -> int:
     PROSPEKTIF.mkdir(parents=True, exist_ok=True)
     snap = PROSPEKTIF / "train_snapshot.csv"
     shutil.copyfile(src, snap)
-    body = {"registered_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    body = {"registered_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "protocol": p["protocol"], "train_end": p["train_end"], "start": p["start"], "cutoff": p["cutoff"],
             "models": models, "frozen": cfgs, "train_snapshot_sha256": _sha(snap), "code_sha256": _code_hashes(),
             "git": _git(), "env": runs.env_info(),
             "criteria": "docs/PROTOKOL_UJI_PROSPEKTIF.md §5 (K-1..K-5), didaftarkan sebelum hasil"}
-    reg.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
+    atomic_write_text(reg, json.dumps(body, indent=1, ensure_ascii=False))
     log(f"▶ REGISTRASI uji prospektif: {len(models)} model, cutoff {p['cutoff']}, snapshot {len(tr)} baris"
         + (" · PERINGATAN: ada perubahan git belum di-commit" if body["git"]["dirty"] else ""))
     return 0
@@ -169,14 +180,14 @@ def _open(models: list[str], role: str, out_dir, log, dry_run: bool, note: str) 
             raise PermissionError(f"Peran {role} sudah dibuka dan selesai ({prev['opened_utc']}). Hanya sekali.")
         if json.dumps(prev["frozen"], sort_keys=True) != json.dumps(cfgs, sort_keys=True):
             raise PermissionError("Pembukaan test terputus dan konfigurasi beku BERUBAH sejak itu -- dilarang.")
-        prev.setdefault("dilanjutkan", []).append(datetime.now(timezone.utc).isoformat(timespec="seconds"))
-        lock.write_text(json.dumps(prev, indent=1, ensure_ascii=False), encoding="utf-8")
+        prev.setdefault("dilanjutkan", []).append(datetime.now(UTC).isoformat(timespec="seconds"))
+        atomic_write_text(lock, json.dumps(prev, indent=1, ensure_ascii=False))
         log("▶ UJI AKHIR -- melanjutkan pembukaan yang terputus (konfigurasi beku identik)")
     else:
-        lock.write_text(json.dumps({"opened_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        atomic_write_text(lock, json.dumps({"opened_utc": datetime.now(UTC).isoformat(timespec="seconds"),
                                     "dry_run": dry_run, "role": role, "models": models, "frozen": cfgs,
                                     "env": runs.env_info(), "note": note},
-                                   indent=1, ensure_ascii=False), encoding="utf-8")
+                                   indent=1, ensure_ascii=False))
         log(f"▶ {'GLADI RESIK (F2)' if dry_run else 'PEMBUKAAN SEKALI (' + role + ')'}: {', '.join(models)}")
     pred_dir = out_dir / "predictions"
     pred_dir.mkdir(exist_ok=True)
@@ -189,21 +200,27 @@ def _open(models: list[str], role: str, out_dir, log, dry_run: bool, note: str) 
         try:
             preds = []
             for s in seeds_for(cfgs[m]):
-                r = runs.run(m, role, s, cfg=cfgs[m], tag="test", log=log, out_dir=out_dir / "runs")
-                preds.append(r["predictions"].rename(columns={"r_hat": f"r_hat_s{s}"}))
+                cache = out_dir / "seed_predictions" / f"{m}_s{s}.csv"        # per seed: pembukaan dapat dilanjutkan
+                if cache.exists():
+                    p = pd.read_csv(cache, parse_dates=["origin_date", "label_date"])
+                else:
+                    r = runs.run(m, role, s, cfg=cfgs[m], tag="test", log=log, out_dir=out_dir / "runs")
+                    p = r["predictions"]
+                    save_df(p, cache)
+                preds.append(p.rename(columns={"r_hat": f"r_hat_s{s}"}))
             base = preds[0].drop(columns=[c for c in preds[0].columns if c.startswith("r_hat_s")])
             for p in preds:
                 base = base.join(p[[c for c in p.columns if c.startswith("r_hat_s")]])
             base["r_hat"] = base[[c for c in base.columns if c.startswith("r_hat_s")]].mean(axis=1)
-            base.to_csv(f, index=False)
+            save_df(base, f)
             rows.append({"model": m, **overall(base)})
         except Exception as exc:                              # noqa: BLE001 — dicatat lalu dilaporkan sebagai gagal
             failed.append(m)
             log(f"  GAGAL {m}: {exc!r}")
     if rows:
-        pd.DataFrame(rows).to_csv(out_dir / f"summary_{datetime.now():%Y%m%d-%H%M%S}.csv", index=False)
+        save_df(pd.DataFrame(rows), out_dir / f"summary_{datetime.now():%Y%m%d-%H%M%S}.csv")
     if not failed and not dry_run:
         prev = json.loads(lock.read_text(encoding="utf-8"))
-        prev["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        lock.write_text(json.dumps(prev, indent=1, ensure_ascii=False), encoding="utf-8")
+        prev["finished_utc"] = datetime.now(UTC).isoformat(timespec="seconds")
+        atomic_write_text(lock, json.dumps(prev, indent=1, ensure_ascii=False))
     return 1 if failed else 0

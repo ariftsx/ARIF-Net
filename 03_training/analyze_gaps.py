@@ -26,7 +26,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .metrics import basic, diebold_mariano
+from arifnet_core.io import atomic_write_text, save_json
+
+from .metrics import basic
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
@@ -48,8 +50,8 @@ def load_all_results(source: str = "validation") -> pd.DataFrame:
     Run pencarian (kandidat yang kalah) tidak pernah dibaca.
     """
     preds = []
-    if source == "test":
-        for f in sorted((RESULTS / "test" / "predictions").glob("*.csv")):
+    if source in ("test", "prospektif"):
+        for f in sorted((RESULTS / source / "predictions").glob("*.csv")):
             preds.append(pd.read_csv(f).assign(model=f.stem))
     else:
         for run_dir in sorted(RUNS.glob("*_valid_*")):
@@ -252,7 +254,7 @@ def generate_report_md(horizon: dict, commodity: dict, gaps: list,
 def main() -> int:
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--source", choices=["validation", "test"], default="validation")
+    ap.add_argument("--source", choices=["validation", "test", "prospektif"], default="validation")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     logging.info("Loading results (%s)...", args.source)
@@ -271,8 +273,8 @@ def main() -> int:
     multimodal = multimodal_vs_price_only(df)
     recs = generate_recommendations(horizon, gaps, multimodal)
 
-    # Save
-    GAP_DIR.mkdir(parents=True, exist_ok=True)
+    # Save (validasi: results/gap_analysis/; sumber lain: results/gap_analysis/<sumber>/)
+    out_dir = GAP_DIR if args.source == "validation" else GAP_DIR / args.source
 
     report = {
         "step": "gap_analysis",
@@ -284,13 +286,12 @@ def main() -> int:
         "multimodal_comparison": multimodal,
         "recommendations": recs,
     }
-    (GAP_DIR / "gap_analysis.json").write_text(
-        json.dumps(report, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    save_json(out_dir / "gap_analysis.json", report)
 
     md = generate_report_md(horizon, commodity, gaps, multimodal, recs, df)
-    (GAP_DIR / "gap_analysis_report.md").write_text(md, encoding="utf-8")
+    atomic_write_text(out_dir / "gap_analysis_report.md", md)
 
-    logging.info("Gap analysis selesai -> %s", GAP_DIR)
+    logging.info("Gap analysis selesai -> %s", out_dir)
     logging.info("Gaps: %d skenario", len(gaps))
     for rec in recs:
         logging.info("  -> %s", rec[:80])

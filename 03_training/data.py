@@ -206,7 +206,7 @@ class Preprocessor:
         self.cols = cols
         self.stats = {}
 
-    def fit(self, df: pd.DataFrame) -> "Preprocessor":
+    def fit(self, df: pd.DataFrame) -> Preprocessor:
         for c, g in df.groupby("comcat_id"):
             X = g[self.cols].to_numpy(float)
             med = np.nanmedian(np.where(np.isfinite(X), X, np.nan), axis=0)

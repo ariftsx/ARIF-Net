@@ -13,8 +13,16 @@ import logging
 
 import numpy as np
 
-from ..data import (COMMODITIES, HORIZONS, MULTIMODAL, FoldData, Preprocessor, feature_columns, resolve_threads,
-                    target_scale)
+from ..data import (
+    COMMODITIES,
+    HORIZONS,
+    MULTIMODAL,
+    FoldData,
+    Preprocessor,
+    feature_columns,
+    resolve_threads,
+    target_scale,
+)
 
 N_JOBS = resolve_threads()          # core fisik mesin (ARIFNET_THREADS untuk menimpa)
 SCALED = ("ridge", "svr")
