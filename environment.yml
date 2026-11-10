@@ -1,14 +1,10 @@
-# ARIF-Net — environment untuk seluruh pipeline.
-#
-#   conda env create -f environment.yml
-#   conda activate ARIF-Net
-#   pip install -r requirements.txt
-#
-name: ARIF-Net
+# ARIF-Net — environment conda (opsional; venv + pip juga didukung, lihat docs/RUNBOOK.md)
+#   conda env create -f environment.yml && conda activate arif-net
+name: arif-net
 channels:
   - conda-forge
 dependencies:
   - python=3.12
   - pip
   - pip:
-      - -r requirements.txt
+      - -r requirements-lock.txt
