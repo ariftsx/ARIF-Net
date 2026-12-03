@@ -1,0 +1,137 @@
+{
+  "step": "gap_analysis",
+  "n_models": 26,
+  "n_results": 390,
+  "horizon_analysis": {
+    "1": {
+      "avg_relmae": 1.7007135536556652,
+      "best_model": "arifnet",
+      "best_relmae": 1.0,
+      "worst_model": "lgbm",
+      "worst_relmae": 6.596802119015963,
+      "all_models_above_1": false,
+      "n_models_beating_persistence": 0
+    },
+    "3": {
+      "avg_relmae": 1.3446975023144094,
+      "best_model": "dialstm",
+      "best_relmae": 0.8617223179211793,
+      "worst_model": "xgb",
+      "worst_relmae": 4.13622325030371,
+      "all_models_above_1": false,
+      "n_models_beating_persistence": 3
+    },
+    "7": {
+      "avg_relmae": 1.2105491038599558,
+      "best_model": "xgb",
+      "best_relmae": 0.885499615456111,
+      "worst_model": "lgbm",
+      "worst_relmae": 2.6222998408618103,
+      "all_models_above_1": false,
+      "n_models_beating_persistence": 22
+    },
+    "14": {
+      "avg_relmae": 1.2990312174056855,
+      "best_model": "bilstm",
+      "best_relmae": 0.9208289808852778,
+      "worst_model": "arifnet__C-3",
+      "worst_relmae": 3.1139001292678166,
+      "all_models_above_1": false,
+      "n_models_beating_persistence": 13
+    },
+    "30": {
+      "avg_relmae": 1.1614623112278424,
+      "best_model": "ridge",
+      "best_relmae": 0.7863783079731385,
+      "worst_model": "arifnet__C-3",
+      "worst_relmae": 1.9014414930602686,
+      "all_models_above_1": false,
+      "n_models_beating_persistence": 19
+    }
+  },
+  "commodity_analysis": {
+    "com_11": {
+      "name": "Bawang Merah Ukuran Sedang",
+      "avg_relmae": 1.6536032711761748,
+      "best_model": "arifnet",
+      "best_relmae": 1.0,
+      "hardest_horizon": 1
+    },
+    "com_14": {
+      "name": "Cabai Merah Keriting",
+      "avg_relmae": 1.0329782042092484,
+      "best_model": "ridge",
+      "best_relmae": 0.7863783079731385,
+      "hardest_horizon": 30
+    },
+    "com_3": {
+      "name": "Beras Kualitas Medium I",
+      "avg_relmae": null,
+      "best_model": "arifnet",
+      "best_relmae": null,
+      "best_mae": 0.0,
+      "hardest_horizon": null,
+      "note": "relMAE tak terdefinisi: harga datar (MAE persistence = 0)"
+    }
+  },
+  "gaps": [
+    {
+      "komoditas": "com_11",
+      "commodity_name": "Bawang Merah Ukuran Sedang",
+      "h": 1,
+      "best_relmae": 1.0,
+      "best_model": "arifnet",
+      "issue": "Semua model hanya marginal lebih baik dari persistence"
+    },
+    {
+      "komoditas": "com_11",
+      "commodity_name": "Bawang Merah Ukuran Sedang",
+      "h": 3,
+      "best_relmae": 1.0,
+      "best_model": "arifnet",
+      "issue": "Semua model hanya marginal lebih baik dari persistence"
+    },
+    {
+      "komoditas": "com_11",
+      "commodity_name": "Bawang Merah Ukuran Sedang",
+      "h": 7,
+      "best_relmae": 1.0,
+      "best_model": "arifnet",
+      "issue": "Semua model hanya marginal lebih baik dari persistence"
+    },
+    {
+      "komoditas": "com_11",
+      "commodity_name": "Bawang Merah Ukuran Sedang",
+      "h": 14,
+      "best_relmae": 1.0,
+      "best_model": "arifnet",
+      "issue": "Semua model hanya marginal lebih baik dari persistence"
+    },
+    {
+      "komoditas": "com_11",
+      "commodity_name": "Bawang Merah Ukuran Sedang",
+      "h": 30,
+      "best_relmae": 1.0,
+      "best_model": "arifnet__C-2",
+      "issue": "Semua model hanya marginal lebih baik dari persistence"
+    },
+    {
+      "komoditas": "com_14",
+      "commodity_name": "Cabai Merah Keriting",
+      "h": 1,
+      "best_relmae": 1.0,
+      "best_model": "arifnet",
+      "issue": "Semua model hanya marginal lebih baik dari persistence"
+    }
+  ],
+  "multimodal_comparison": {
+    "price_only_avg_relmae": 1.5116744332982717,
+    "multimodal_avg_relmae": 1.7794182842668644,
+    "multimodal_helps": false
+  },
+  "recommendations": [
+    "MULTIMODAL MARGINAL: Fitur eksternal belum banyak membantu. Pertimbangkan mekanisme attention/gating untuk seleksi fitur yang lebih cerdas.",
+    "DITEMUKAN 6 GAP: Ada 6 skenario (komoditas×horizon) di mana semua model gagal. ARIF-Net perlu menangani skenario ini.",
+    "SARAN ARSITEKTUR: Berdasarkan analisis, pertimbangkan komponen: (1) Backbone temporal (LSTM/GRU/TCN) untuk harga, (2) Gated fusion untuk modalitas eksternal, (3) Horizon-aware head untuk multi-horizon, (4) Residual connection ke persistence baseline."
+  ]
+}

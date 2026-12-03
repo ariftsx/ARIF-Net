@@ -1,0 +1,694 @@
+{
+ "opened_utc": "2026-12-03T06:19:18+00:00",
+ "dry_run": false,
+ "role": "prospektif",
+ "models": [
+  "arifnet",
+  "arifnet__C-1",
+  "arifnet__C-2",
+  "arifnet__C-3",
+  "arifnet__C-4",
+  "arifnet__C-5",
+  "arifnet__E-1-lstm",
+  "arifnet__E-1-tcn",
+  "arifnet__M-1",
+  "arifnet__M-2",
+  "arifnet__M-3",
+  "arifnet__M-4",
+  "arifnet__X-1",
+  "arima",
+  "bilstm",
+  "dialstm",
+  "gru",
+  "lgbm",
+  "lstm",
+  "persistence",
+  "rf",
+  "ridge",
+  "svr",
+  "tcn_xgb",
+  "tft",
+  "xgb"
+ ],
+ "frozen": {
+  "arifnet": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__C-1": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": false,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__C-2": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": false,
+    "point_loss": null,
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__C-3": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": false,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__C-4": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": false,
+    "quantile": false,
+    "drift": true,
+    "point_loss": "mse",
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__C-5": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 1.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__E-1-lstm": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "lstm",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__E-1-tcn": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "tcn",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__M-1": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [
+     "NEWS"
+    ],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__M-2": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [
+     "CLIM"
+    ],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__M-3": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [
+     "BBM"
+    ],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__M-4": {
+   "family": "arifnet",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [
+     "NEWS",
+     "CLIM",
+     "BBM"
+    ],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arifnet__X-1": {
+   "family": "arifnet_gate",
+   "_source": "docs/ARIFNET_SPEC.md v1.0.0 §2 (A0: encoder GRU + hurdle G-1 + kuantil G-2 + drift G-3; harga + kalender)",
+   "model": {
+    "name": "arifnet",
+    "encoder": "gru",
+    "d": 32,
+    "dropout": 0.2,
+    "emb": 8,
+    "hurdle": true,
+    "quantile": true,
+    "drift": true,
+    "point_loss": null,
+    "modalities": [],
+    "drift_window": 365,
+    "drift_alpha": 0.0
+   },
+   "train": {
+    "L": 60,
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 5,
+    "clip": 1.0,
+    "threads": "auto",
+    "shock_weight": 2.0,
+    "event_weight": 1.0,
+    "lambda_lr": 0.01
+   }
+  },
+  "arima": {
+   "family": "arima",
+   "_source": "Manogna et al. (2025) Alg. ARIMA: ADF → d, ordo via AIC; Amalia et al. (2026) auto_arima",
+   "model": {
+    "d": null,
+    "p": [
+     0,
+     1,
+     2,
+     3,
+     5
+    ],
+    "q": [
+     0,
+     1,
+     2
+    ]
+   }
+  },
+  "bilstm": {
+   "family": "neural",
+   "_source": "Baseline deep: BiLSTM harga + tabular multimodal (concat)",
+   "model": {
+    "name": "bilstm",
+    "d": 64,
+    "dropout": 0.3,
+    "emb": 8
+   },
+   "train": {
+    "loss": "mse",
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 1,
+    "clip": 0.0,
+    "threads": "auto",
+    "shock_weight": 1.0,
+    "L": 30
+   }
+  },
+  "dialstm": {
+   "family": "neural",
+   "_source": "Gu et al. (2022) Tabel 2: LSTM 6 unit (tanh), dropout 0,2, FC 10 → FC 1, Adam 1e-3, MSE, time step T=6 (grid {1,2,4,6,8,12}); input harga + iklim",
+   "model": {
+    "name": "dialstm",
+    "units": 16,
+    "fc": 10,
+    "dropout": 0.2,
+    "emb": 8
+   },
+   "train": {
+    "loss": "mse",
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 20,
+    "clip": 0.0,
+    "threads": "auto",
+    "shock_weight": 1.0,
+    "L": 30
+   }
+  },
+  "gru": {
+   "family": "neural",
+   "_source": "Manogna et al. (2025): 1 GRU 128 unit, dropout 0,2, Dense(1), MSE, Adam, batch 64, 50 epoch, univariat; window 1000 → disesuaikan (L)",
+   "model": {
+    "name": "gru",
+    "d": 32,
+    "layers": 1,
+    "dropout": 0.3,
+    "emb": 8
+   },
+   "train": {
+    "loss": "mse",
+    "lr": 0.0001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 50,
+    "clip": 0.0,
+    "threads": "auto",
+    "shock_weight": 1.0,
+    "L": 250
+   }
+  },
+  "lgbm": {
+   "family": "tabular",
+   "_source": "Baseline pohon multimodal (LightGBM)",
+   "model": {
+    "kind": "lgbm",
+    "features": "harga",
+    "params": {
+     "n_estimators": 800,
+     "num_leaves": 7,
+     "learning_rate": 0.03,
+     "subsample": 0.8,
+     "colsample_bytree": 0.5,
+     "min_child_samples": 30,
+     "reg_lambda": 1.0,
+     "objective": "huber",
+     "huber_alpha": 1.0
+    }
+   }
+  },
+  "lstm": {
+   "family": "neural",
+   "_source": "Manogna et al. (2025): 1 LSTM 128 unit, dropout 0,2, Dense(1), MSE, Adam, batch 64, 50 epoch, univariat; window 1000 → disesuaikan (L)",
+   "model": {
+    "name": "lstm",
+    "d": 128,
+    "layers": 1,
+    "dropout": 0.2,
+    "emb": 8
+   },
+   "train": {
+    "loss": "mse",
+    "lr": 0.001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 8,
+    "clip": 0.0,
+    "threads": "auto",
+    "shock_weight": 1.0,
+    "L": 250
+   }
+  },
+  "persistence": {
+   "family": "persistence",
+   "_source": "Naive: r̂ = 0 (harga tetap)"
+  },
+  "rf": {
+   "family": "tabular",
+   "_source": "Baseline pohon multimodal",
+   "model": {
+    "kind": "rf",
+    "features": "multimodal",
+    "params": {
+     "n_estimators": 300,
+     "max_depth": null,
+     "min_samples_leaf": 20,
+     "max_features": 0.3
+    }
+   }
+  },
+  "ridge": {
+   "family": "tabular",
+   "_source": "Baseline linear multimodal",
+   "model": {
+    "kind": "ridge",
+    "features": "harga",
+    "params": {
+     "alpha": 1000.0
+    }
+   }
+  },
+  "svr": {
+   "family": "tabular",
+   "_source": "Manogna et al. (2025) Alg. SVR: kernel RBF, C, epsilon; fitur dinormalisasi",
+   "model": {
+    "kind": "svr",
+    "features": "harga",
+    "params": {
+     "kernel": "rbf",
+     "C": 0.1,
+     "epsilon": 0.01,
+     "gamma": "scale"
+    }
+   }
+  },
+  "tcn_xgb": {
+   "family": "tcn_xgb",
+   "_source": "Zhao et al. (2025): TCN 6 layer, kernel 3, dilasi 1..32, dropout 0,3, WeightNorm, window 30 → XGBoost depth 10, lr 0,03, subsample 1,0, lambda 1,2, loss kuadrat",
+   "stage1": {
+    "model": {
+     "name": "tcn",
+     "d": 32,
+     "kernel": 3,
+     "levels": 6,
+     "dropout": 0.3,
+     "emb": 8
+    },
+    "train": {
+     "loss": "mse",
+     "lr": 0.001,
+     "weight_decay": 0.0,
+     "batch": 64,
+     "epochs": 10,
+     "clip": 0.0,
+     "threads": "auto",
+     "shock_weight": 1.0,
+     "L": 30
+    }
+   },
+   "stage2": {
+    "features": "embedding",
+    "params": {
+     "n_estimators": 400,
+     "max_depth": 4,
+     "learning_rate": 0.03,
+     "subsample": 1.0,
+     "colsample_bytree": 1.0,
+     "min_child_weight": 1,
+     "reg_lambda": 1.2,
+     "objective": "reg:squarederror"
+    }
+   }
+  },
+  "tft": {
+   "family": "neural",
+   "_source": "Amalia et al. (2026) Tabel 2: hidden {16..128}, dropout {0..0,3}, lr {1e-5..1e-2}, heads {1..4}; point = kuantil 0,5 (loss MAE); harga + kalender known future",
+   "model": {
+    "name": "tft",
+    "d": 16,
+    "heads": 4,
+    "dropout": 0.0,
+    "emb": 8
+   },
+   "train": {
+    "loss": "mae",
+    "lr": 0.001,
+    "weight_decay": 0.0,
+    "batch": 64,
+    "epochs": 8,
+    "clip": 0.0,
+    "threads": "auto",
+    "shock_weight": 1.0,
+    "L": 60
+   }
+  },
+  "xgb": {
+   "family": "tabular",
+   "_source": "Baseline pohon multimodal (XGBoost)",
+   "model": {
+    "kind": "xgb",
+    "features": "multimodal",
+    "params": {
+     "n_estimators": 200,
+     "max_depth": 10,
+     "learning_rate": 0.05,
+     "subsample": 0.8,
+     "colsample_bytree": 0.5,
+     "min_child_weight": 5,
+     "reg_lambda": 1.0,
+     "objective": "reg:pseudohubererror"
+    }
+   }
+  }
+ },
+ "env": {
+  "python": "3.12.15",
+  "torch": "2.14.1+cpu",
+  "sklearn": "1.9.1",
+  "statsmodels": "0.15.0",
+  "xgboost": "3.4.1",
+  "lightgbm": "4.7.0",
+  "pandas": "3.0.6",
+  "numpy": "2.5.3",
+  "host": "DESKTOP-FPSPK40"
+ },
+ "note": "Uji prospektif sekali buka, registrasi 2026-11-17T05:45:51+00:00.",
+ "finished_utc": "2026-12-03T12:06:46+00:00"
+}
