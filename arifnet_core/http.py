@@ -67,6 +67,12 @@ class HTTPClient:
             try:
                 r = self.session.get(url, params=params, timeout=self.timeout)
             except requests.RequestException as exc:
+                # URL cacat (tanpa schema, format salah) tidak akan sembuh dengan retry
+                if isinstance(exc, (requests.exceptions.MissingSchema,
+                                    requests.exceptions.InvalidSchema,
+                                    requests.exceptions.InvalidURL)):
+                    log.error("%s URL tidak valid (%s): %s", label, type(exc).__name__, exc)
+                    return None
                 if time.time() > net_deadline:
                     log.error("%s gagal terhubung melewati batas penantian: %s", label, exc)
                     return None

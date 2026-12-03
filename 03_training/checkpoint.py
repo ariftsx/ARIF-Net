@@ -50,7 +50,7 @@ def save(path: Path | None, state: dict) -> None:
     os.close(fd)
     try:
         torch.save(state, tmp)
-        with open(tmp, "rb") as fh:
+        with open(tmp, "r+b") as fh:
             os.fsync(fh.fileno())
         os.replace(tmp, path)
     except BaseException:

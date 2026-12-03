@@ -1,0 +1,11 @@
+cand,overrides,F1,F2,skor
+8,"{""model.params.max_depth"": 10, ""model.params.learning_rate"": 0.05, ""model.params.n_estimators"": 200, ""model.params.objective"": ""reg:pseudohubererror""}",1.0324098560672181,0.8860754725418399,0.9592426643045291
+0,{},1.0458721096874137,0.9026302168629178,0.9742511632751658
+7,"{""model.params.max_depth"": 6, ""model.params.learning_rate"": 0.03, ""model.params.n_estimators"": 400, ""model.params.objective"": ""reg:pseudohubererror""}",1.0674719086053188,0.8840603606530558,0.9757661346291873
+9,"{""model.params.max_depth"": 4, ""model.params.learning_rate"": 0.03, ""model.params.n_estimators"": 200, ""model.params.objective"": ""reg:squarederror""}",0.9723215599146265,0.9822650381403425,0.9772932990274845
+2,"{""model.params.max_depth"": 6, ""model.params.learning_rate"": 0.05, ""model.params.n_estimators"": 200, ""model.params.objective"": ""reg:pseudohubererror""}",1.1041131269787037,0.8730654894925725,0.9885893082356381
+1,"{""model.params.max_depth"": 3, ""model.params.learning_rate"": 0.03, ""model.params.n_estimators"": 200, ""model.params.objective"": ""reg:squarederror""}",1.0252498161914094,0.9657759574046687,0.9955128867980391
+3,"{""model.params.max_depth"": 4, ""model.params.learning_rate"": 0.05, ""model.params.n_estimators"": 400, ""model.params.objective"": ""reg:pseudohubererror""}",1.1325931427301605,0.9072888507575273,1.019940996743844
+4,"{""model.params.max_depth"": 6, ""model.params.learning_rate"": 0.03, ""model.params.n_estimators"": 200, ""model.params.objective"": ""reg:squarederror""}",1.061365881743496,1.0030804139011804,1.0322231478223383
+5,"{""model.params.max_depth"": 3, ""model.params.learning_rate"": 0.05, ""model.params.n_estimators"": 800, ""model.params.objective"": ""reg:pseudohubererror""}",1.292538519374715,0.9378656184967644,1.1152020689357398
+6,"{""model.params.max_depth"": 6, ""model.params.learning_rate"": 0.05, ""model.params.n_estimators"": 400, ""model.params.objective"": ""reg:squarederror""}",1.1969974524097184,1.0475611070189825,1.1222792797143506

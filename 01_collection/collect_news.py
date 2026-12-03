@@ -69,7 +69,8 @@ MANIFEST_INDEX = RAW / "manifest_index.csv"
 INDEX_DONE = RAW / "manifest_index_done.csv"
 MANIFEST_ARTICLES = RAW / "manifest_articles.csv"
 INDEX_DONE_FIELDS = ["source", "index", "date", "pages", "reason", "collected_at_utc"]
-TERMINAL_CHECKS = ("OK", "NO_BODY", "HTTP_4XX")       # status artikel yang tidak perlu diulang
+TERMINAL_CHECKS = ("OK", "NO_BODY", "HTTP_4XX", "BAD_URL")  # status artikel yang tidak perlu diulang
+MAX_FAIL_ATTEMPTS = 3                                       # FAIL berulang dianggap terminal
 
 INDEX_FIELDS = [
     "source", "index", "date", "page", "url", "http_status",
@@ -373,9 +374,19 @@ def cmd_articles(args) -> int:
     matcher = KeywordMatcher(scope["topics"])
     region_matcher = RegionMatcher(locs["locations"])
 
-    # Cari artikel yang sudah di-scrape
-    done = {r["article_id"] for r in read_csv_rows(MANIFEST_ARTICLES, required=("article_id",))
-            if r["check"] in TERMINAL_CHECKS}
+    # Cari artikel yang sudah di-scrape (terminal) atau gagal berulang kali
+    fail_counts: dict[str, int] = {}
+    done: set[str] = set()
+    for r in read_csv_rows(MANIFEST_ARTICLES, required=("article_id",)):
+        if r["check"] in TERMINAL_CHECKS:
+            done.add(r["article_id"])
+        elif r["check"] == "FAIL":
+            fail_counts[r["article_id"]] = fail_counts.get(r["article_id"], 0) + 1
+    # Artikel yang gagal >= MAX_FAIL_ATTEMPTS kali dianggap terminal
+    give_up = {aid for aid, n in fail_counts.items() if n >= MAX_FAIL_ATTEMPTS}
+    if give_up:
+        logging.info("Melewati %d artikel yang gagal >= %d kali", len(give_up), MAX_FAIL_ATTEMPTS)
+    done |= give_up
 
     items = iter_relevant_items()
     todo = [it for it in items if it["article_id"] not in done]
@@ -397,7 +408,21 @@ def cmd_articles(args) -> int:
             logging.info("Batas waktu tercapai, berhenti (dilanjutkan pada run berikutnya).")
             return 3
 
-        r = http.get(it["url"], label=f"art:{it['article_id'][:8]}")
+        # Perbaiki URL tanpa schema (penyebab MissingSchema) atau skip URL jelas rusak
+        url = it["url"]
+        if not url or len(url) < 10 or "." not in url:
+            logging.warning("art:%s URL tidak valid, dilewati: %r", it["article_id"][:8], url)
+            row = {"article_id": it["article_id"], "source": it.get("source", ""),
+                   "url": url, "title": it["title"], "collected_at_utc": now_utc(),
+                   "http_status": "BAD_URL", "check": "FAIL"}
+            append_csv(MANIFEST_ARTICLES, ARTICLE_FIELDS, row)
+            n_fail += 1
+            continue
+        if not url.startswith(("http://", "https://")):
+            url = "https://" + url.lstrip("/")
+            logging.warning("art:%s URL tanpa schema diperbaiki: %s", it["article_id"][:8], url)
+
+        r = http.get(url, label=f"art:{it['article_id'][:8]}")
         row = {"article_id": it["article_id"], "source": it.get("source", ""),
                "url": it["url"], "title": it["title"], "collected_at_utc": now_utc()}
 
@@ -458,8 +483,14 @@ def cmd_articles(args) -> int:
 
 def pending_articles() -> list[str]:
     """Artikel relevan yang belum berstatus akhir (mis. gagal karena jaringan)."""
-    done = {r["article_id"] for r in read_csv_rows(MANIFEST_ARTICLES, required=("article_id",))
-            if r["check"] in TERMINAL_CHECKS}
+    fail_counts: dict[str, int] = {}
+    done: set[str] = set()
+    for r in read_csv_rows(MANIFEST_ARTICLES, required=("article_id",)):
+        if r["check"] in TERMINAL_CHECKS:
+            done.add(r["article_id"])
+        elif r["check"] == "FAIL":
+            fail_counts[r["article_id"]] = fail_counts.get(r["article_id"], 0) + 1
+    done |= {aid for aid, n in fail_counts.items() if n >= MAX_FAIL_ATTEMPTS}
     return [it["article_id"] for it in iter_relevant_items() if it["article_id"] not in done]
 
 

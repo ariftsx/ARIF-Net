@@ -1,0 +1,36 @@
+{
+ "model": "lstm",
+ "frozen_utc": "2026-11-15T13:55:46+00:00",
+ "selection": "rata-rata relMAE F1–F2, seed 0 (PROTOKOL P4-DG-05; epoch = hyperparameter v1.0.1)",
+ "score": 0.9545184256889394,
+ "per_fold": {
+  "F1": 1.0126944580220565,
+  "F2": 0.8963423933558224
+ },
+ "n_candidates": 10,
+ "overrides": {
+  "train.epochs": 8
+ },
+ "config": {
+  "family": "neural",
+  "_source": "Manogna et al. (2025): 1 LSTM 128 unit, dropout 0,2, Dense(1), MSE, Adam, batch 64, 50 epoch, univariat; window 1000 → disesuaikan (L)",
+  "model": {
+   "name": "lstm",
+   "d": 128,
+   "layers": 1,
+   "dropout": 0.2,
+   "emb": 8
+  },
+  "train": {
+   "loss": "mse",
+   "lr": 0.001,
+   "weight_decay": 0.0,
+   "batch": 64,
+   "epochs": 8,
+   "clip": 0.0,
+   "threads": "auto",
+   "shock_weight": 1.0,
+   "L": 250
+  }
+ }
+}

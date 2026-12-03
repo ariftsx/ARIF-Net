@@ -1,0 +1,9 @@
+cand,overrides,F1,F2,skor
+5,"{""model.params.max_depth"": null, ""model.params.min_samples_leaf"": 20, ""model.params.max_features"": 0.3}",0.887155964625498,0.8720581216212406,0.8796070431233693
+6,"{""model.params.max_depth"": 8, ""model.params.min_samples_leaf"": 20, ""model.params.max_features"": 0.6}",0.8806988715265961,0.8873052833380172,0.8840020774323066
+1,"{""model.params.max_depth"": null, ""model.params.min_samples_leaf"": 20, ""model.params.max_features"": 0.6}",0.8921715470675783,0.8865494061337797,0.8893604766006791
+0,{},0.9088807453125813,0.8783995988987667,0.893640172105674
+2,"{""model.params.max_depth"": null, ""model.params.min_samples_leaf"": 1, ""model.params.max_features"": 0.3}",0.9435198447285618,0.8702212728221475,0.9068705587753546
+7,"{""model.params.max_depth"": 8, ""model.params.min_samples_leaf"": 1, ""model.params.max_features"": 0.6}",0.9294937159149164,0.8913813892946756,0.910437552604796
+4,"{""model.params.max_depth"": 16, ""model.params.min_samples_leaf"": 1, ""model.params.max_features"": 0.6}",0.9506606557649075,0.8882688926758989,0.9194647742204032
+3,"{""model.params.max_depth"": null, ""model.params.min_samples_leaf"": 1, ""model.params.max_features"": 0.6}",0.9855254117932621,0.8901185857539443,0.9378219987736032

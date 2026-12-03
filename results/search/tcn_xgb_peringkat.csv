@@ -1,0 +1,9 @@
+cand,overrides,F1,F2,skor
+3,"{""stage1.train.epochs"": 10, ""stage2.params.max_depth"": 4, ""stage2.features"": ""embedding""}",1.2054431996326154,1.0001517455722875,1.1027974726024514
+2,"{""stage1.train.epochs"": 10, ""stage2.params.max_depth"": 10, ""stage2.features"": ""multimodal""}",1.0198886514510286,1.220640224800417,1.1202644381257227
+4,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 10, ""stage2.features"": ""multimodal""}",1.0646199052053602,1.2217122705356849,1.1431660878705225
+7,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 6, ""stage2.features"": ""embedding""}",1.2531762285827996,1.0524235952913672,1.1527999119370835
+6,"{""stage1.train.epochs"": 50, ""stage2.params.max_depth"": 6, ""stage2.features"": ""embedding""}",1.2550282398759915,1.055019712714318,1.1550239762951549
+0,{},1.3108841279587404,1.029247147605351,1.1700656377820458
+5,"{""stage1.train.epochs"": 50, ""stage2.params.max_depth"": 10, ""stage2.features"": ""embedding""}",1.297536520203006,1.071872690836452,1.184704605519729
+1,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 10, ""stage2.features"": ""embedding""}",1.2899650608577145,1.0858362162732775,1.187900638565496

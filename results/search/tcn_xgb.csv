@@ -1,0 +1,17 @@
+cand,fold,epochs,relmae,run_id,overrides
+0,F1,,1.3108841279587404,20261116-125046_tcn_xgb_cari00_F1_s0,{}
+1,F1,,1.2899650608577145,20261116-125133_tcn_xgb_cari01_F1_s0,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 10, ""stage2.features"": ""embedding""}"
+2,F1,,1.0198886514510286,20261116-125315_tcn_xgb_cari02_F1_s0,"{""stage1.train.epochs"": 10, ""stage2.params.max_depth"": 10, ""stage2.features"": ""multimodal""}"
+3,F1,,1.2054431996326154,20261116-125419_tcn_xgb_cari03_F1_s0,"{""stage1.train.epochs"": 10, ""stage2.params.max_depth"": 4, ""stage2.features"": ""embedding""}"
+4,F1,,1.0646199052053602,20261116-125532_tcn_xgb_cari04_F1_s0,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 10, ""stage2.features"": ""multimodal""}"
+5,F1,,1.297536520203006,20261116-130056_tcn_xgb_cari05_F1_s0,"{""stage1.train.epochs"": 50, ""stage2.params.max_depth"": 10, ""stage2.features"": ""embedding""}"
+6,F1,,1.2550282398759915,20261116-130601_tcn_xgb_cari06_F1_s0,"{""stage1.train.epochs"": 50, ""stage2.params.max_depth"": 6, ""stage2.features"": ""embedding""}"
+7,F1,,1.2531762285827996,20261116-130635_tcn_xgb_cari07_F1_s0,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 6, ""stage2.features"": ""embedding""}"
+0,F2,,1.029247147605351,20261116-130933_tcn_xgb_cari00_F2_s0,{}
+1,F2,,1.0858362162732775,20261116-131030_tcn_xgb_cari01_F2_s0,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 10, ""stage2.features"": ""embedding""}"
+2,F2,,1.220640224800417,20261116-131235_tcn_xgb_cari02_F2_s0,"{""stage1.train.epochs"": 10, ""stage2.params.max_depth"": 10, ""stage2.features"": ""multimodal""}"
+3,F2,,1.0001517455722875,20261116-131400_tcn_xgb_cari03_F2_s0,"{""stage1.train.epochs"": 10, ""stage2.params.max_depth"": 4, ""stage2.features"": ""embedding""}"
+4,F2,,1.2217122705356849,20261116-131527_tcn_xgb_cari04_F2_s0,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 10, ""stage2.features"": ""multimodal""}"
+5,F2,,1.071872690836452,20261116-132236_tcn_xgb_cari05_F2_s0,"{""stage1.train.epochs"": 50, ""stage2.params.max_depth"": 10, ""stage2.features"": ""embedding""}"
+6,F2,,1.055019712714318,20261116-132921_tcn_xgb_cari06_F2_s0,"{""stage1.train.epochs"": 50, ""stage2.params.max_depth"": 6, ""stage2.features"": ""embedding""}"
+7,F2,,1.0524235952913672,20261116-133006_tcn_xgb_cari07_F2_s0,"{""stage1.train.epochs"": 5, ""stage2.params.max_depth"": 6, ""stage2.features"": ""embedding""}"

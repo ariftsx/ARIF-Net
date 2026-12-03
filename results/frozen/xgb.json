@@ -1,0 +1,35 @@
+{
+ "model": "xgb",
+ "frozen_utc": "2026-11-15T11:12:13+00:00",
+ "selection": "rata-rata relMAE F1–F2, seed 0 (PROTOKOL P4-DG-05; epoch = hyperparameter v1.0.1)",
+ "score": 0.9592426643045291,
+ "per_fold": {
+  "F1": 1.0324098560672181,
+  "F2": 0.8860754725418399
+ },
+ "n_candidates": 10,
+ "overrides": {
+  "model.params.max_depth": 10,
+  "model.params.learning_rate": 0.05,
+  "model.params.n_estimators": 200,
+  "model.params.objective": "reg:pseudohubererror"
+ },
+ "config": {
+  "family": "tabular",
+  "_source": "Baseline pohon multimodal (XGBoost)",
+  "model": {
+   "kind": "xgb",
+   "features": "multimodal",
+   "params": {
+    "n_estimators": 200,
+    "max_depth": 10,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.5,
+    "min_child_weight": 5,
+    "reg_lambda": 1.0,
+    "objective": "reg:pseudohubererror"
+   }
+  }
+ }
+}

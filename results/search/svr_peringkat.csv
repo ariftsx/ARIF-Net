@@ -1,0 +1,11 @@
+cand,overrides,F1,F2,skor
+4,"{""model.params.C"": 0.1, ""model.params.epsilon"": 0.01, ""model.features"": ""harga""}",0.8827250598566956,0.9111858918892665,0.896955475872981
+1,"{""model.params.C"": 0.1, ""model.params.epsilon"": 0.3, ""model.features"": ""harga""}",0.8805741336309361,0.9265374664673574,0.9035558000491467
+3,"{""model.params.C"": 0.1, ""model.params.epsilon"": 0.01, ""model.features"": ""multimodal""}",0.9629437512466967,0.9626261597579513,0.962784955502324
+6,"{""model.params.C"": 0.1, ""model.params.epsilon"": 0.3, ""model.features"": ""multimodal""}",0.9784354694570575,0.9548322488479141,0.9666338591524858
+2,"{""model.params.C"": 0.1, ""model.params.epsilon"": 0.1, ""model.features"": ""multimodal""}",0.9705556478680732,0.9686528043360475,0.9696042261020603
+8,"{""model.params.C"": 1.0, ""model.params.epsilon"": 0.01, ""model.features"": ""harga""}",1.0047730265220614,1.00194887106264,1.0033609487923507
+7,"{""model.params.C"": 1.0, ""model.params.epsilon"": 0.3, ""model.features"": ""harga""}",1.0366557171361346,0.9894195430955066,1.0130376301158206
+0,{},1.0502016026387915,0.9966873626839127,1.023444482661352
+9,"{""model.params.C"": 10.0, ""model.params.epsilon"": 0.3, ""model.features"": ""multimodal""}",1.1603764921998228,0.9748493629638151,1.067612927581819
+5,"{""model.params.C"": 10.0, ""model.params.epsilon"": 0.01, ""model.features"": ""harga""}",1.2768668866586192,1.055261329056693,1.1660641078576561

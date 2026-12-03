@@ -1,0 +1,30 @@
+{
+ "model": "rf",
+ "frozen_utc": "2026-11-15T11:11:23+00:00",
+ "selection": "rata-rata relMAE F1–F2, seed 0 (PROTOKOL P4-DG-05; epoch = hyperparameter v1.0.1)",
+ "score": 0.8796070431233693,
+ "per_fold": {
+  "F1": 0.887155964625498,
+  "F2": 0.8720581216212406
+ },
+ "n_candidates": 8,
+ "overrides": {
+  "model.params.max_depth": null,
+  "model.params.min_samples_leaf": 20,
+  "model.params.max_features": 0.3
+ },
+ "config": {
+  "family": "tabular",
+  "_source": "Baseline pohon multimodal",
+  "model": {
+   "kind": "rf",
+   "features": "multimodal",
+   "params": {
+    "n_estimators": 300,
+    "max_depth": null,
+    "min_samples_leaf": 20,
+    "max_features": 0.3
+   }
+  }
+ }
+}
