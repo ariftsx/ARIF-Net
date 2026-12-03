@@ -91,13 +91,24 @@ def analyze_by_commodity(df: pd.DataFrame) -> dict:
     analysis = {}
     for c in sorted(df["komoditas"].unique()):
         c_df = df[df["komoditas"] == c]
-        best_model = c_df.loc[c_df["relmae"].idxmin(), "model"] if not c_df.empty else None
+        # relMAE tak terdefinisi (NaN) bila harga datar sepanjang periode: MAE persistence = 0.
+        if c_df["relmae"].isna().all():
+            analysis[c] = {
+                "name": COMMODITY_NAMES.get(c, c),
+                "avg_relmae": None,
+                "best_model": c_df.loc[c_df["mae"].idxmin(), "model"],
+                "best_relmae": None,
+                "best_mae": float(c_df["mae"].min()),
+                "hardest_horizon": None,
+                "note": "relMAE tak terdefinisi: harga datar (MAE persistence = 0)",
+            }
+            continue
         analysis[c] = {
             "name": COMMODITY_NAMES.get(c, c),
             "avg_relmae": float(c_df["relmae"].mean()),
-            "best_model": best_model,
+            "best_model": c_df.loc[c_df["relmae"].idxmin(), "model"],
             "best_relmae": float(c_df["relmae"].min()),
-            "hardest_horizon": int(c_df.loc[c_df["relmae"].idxmax(), "h"]) if not c_df.empty else None,
+            "hardest_horizon": int(c_df.loc[c_df["relmae"].idxmax(), "h"]),
         }
     return analysis
 
